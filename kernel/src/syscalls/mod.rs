@@ -2,9 +2,8 @@ mod execve;
 
 use core::{arch::naked_asm, ffi::CStr, mem::offset_of, slice};
 
-use alloc::sync::Arc;
+use alloc::{format, sync::Arc};
 use execve::execve_inner;
-use spin::{Mutex, RwLock};
 use x86_64::{
     VirtAddr,
     registers::model_specific::FsBase,
@@ -24,6 +23,7 @@ use crate::{
         },
     },
     scheduler::{self, Thread, enqueue, yield_execution},
+    sync::{Mutex, MutexTag},
 };
 
 use super::{Process, ProcessTable};
@@ -117,7 +117,7 @@ fn read(fd: u32, buf: *mut u8, count: usize) -> usize {
 
     let mut fd = match fd {
         None => return -EBADF as usize,
-        Some(fd) => fd.write(),
+        Some(fd) => fd.lock(),
     };
 
     let access_mode = fd.flags & O_ACCMODE;
@@ -154,7 +154,7 @@ fn write(fd: u32, buf: *mut u8, count: usize) -> usize {
 
     let mut fd = match fd {
         None => return -EBADF as usize,
-        Some(fd) => fd.write(),
+        Some(fd) => fd.lock(),
     };
 
     let access_mode = fd.flags & O_ACCMODE;
@@ -187,13 +187,21 @@ fn open(pathname: *const i8, flags: u32) -> u64 {
     vfs.open(inode.clone()).unwrap();
 
     let fd = process.next_fd;
+    let tag = MutexTag::Owned(format!(
+        "File descriptor lock, pid {}, fd {}, pathname {}",
+        process.pid, fd, pathname
+    ));
+
     process.files.insert(
         fd,
-        Arc::new(RwLock::new(FileDescriptor {
-            inode,
-            flags,
-            offset: 0,
-        })),
+        Arc::new(Mutex::new(
+            FileDescriptor {
+                inode,
+                flags,
+                offset: 0,
+            },
+            tag,
+        )),
     );
     process.next_fd += 1;
 

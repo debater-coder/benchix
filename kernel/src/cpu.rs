@@ -1,7 +1,7 @@
+use crate::sync::Mutex;
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
 use alloc::sync::Arc;
-use spin::Mutex;
 use x86_64::VirtAddr;
 use x86_64::instructions::interrupts::enable_and_hlt;
 use x86_64::instructions::segmentation::Segment;
@@ -57,12 +57,10 @@ impl PerCpu {
             tss,
             current_thread: None,
             next_thread: None,
-            idle_thread: Arc::new(Mutex::new(Thread::from_func(
-                idle,
-                None,
-                Some("idle".to_owned()),
-                None,
-            ))),
+            idle_thread: Arc::new(Mutex::new(
+                Thread::from_func(idle, None, Some("idle".to_owned()), None),
+                crate::sync::MutexTag::Static("Idle thread lock"),
+            )),
             kstack: 0,
             ustack: 0,
         });

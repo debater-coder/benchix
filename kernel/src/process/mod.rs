@@ -4,11 +4,8 @@ use core::sync::atomic::{AtomicU32, Ordering};
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::ffi::CString;
-use alloc::vec;
+use alloc::{format, vec};
 use alloc::{sync::Arc, vec::Vec};
-use conquer_once::spin::OnceCell;
-use spin::RwLock;
-use spin::mutex::Mutex;
 use x86_64::registers::control::Cr3;
 use x86_64::structures::paging::mapper::{MapToError, UnmapError};
 use x86_64::structures::paging::{FrameDeallocator, PageTable, PhysFrame};
@@ -21,24 +18,30 @@ use crate::PMM;
 use crate::elf::{Elf, ElfError};
 use crate::filesystem::vfs::Inode;
 use crate::scheduler::Thread;
+use crate::sync::{Mutex, MutexTag, OnceLock};
 use crate::syscalls::syscall_ret;
 
 #[allow(dead_code)]
 pub mod constants;
 
 static NEXT_PID: AtomicU32 = AtomicU32::new(1);
-static PROCESS_TABLE: OnceCell<ProcessTable> = OnceCell::uninit();
+static PROCESS_TABLE: OnceLock<ProcessTable> = OnceLock::new();
 
 pub struct ProcessTable {
     /// Maps PID to user process
-    processes: RwLock<BTreeMap<u32, Arc<Mutex<Process>>>>,
+    processes: Mutex<BTreeMap<u32, Arc<Mutex<Process>>>>,
 }
 
 impl ProcessTable {
     pub fn init() {
-        PROCESS_TABLE.init_once(|| ProcessTable {
-            processes: RwLock::new(BTreeMap::new()),
-        });
+        PROCESS_TABLE
+            .try_init_once(|| ProcessTable {
+                processes: Mutex::new(
+                    BTreeMap::new(),
+                    MutexTag::Static(concat!("Process table", file!(), line!())),
+                ),
+            })
+            .expect("Only init process table once");
     }
 
     /// Gets a process by its PID
@@ -52,7 +55,7 @@ impl ProcessTable {
             .get()
             .expect("Expected ProcessTable::init() to have been called.")
             .processes
-            .read()
+            .lock()
             .get(&pid)
             .cloned()
     }
@@ -61,12 +64,14 @@ impl ProcessTable {
     /// # Panics
     /// Panics if `ProcessTable::init()` has not been called.
     fn add_process(process: Process) {
+        let tag = MutexTag::Owned(format!("Lock for process, pid: {}", process.pid));
+
         PROCESS_TABLE
             .get()
             .expect("Expected ProcessTable::init() to have been called.")
             .processes
-            .write()
-            .insert(process.pid, Arc::new(Mutex::new(process)));
+            .lock()
+            .insert(process.pid, Arc::new(Mutex::new(process, tag)));
     }
 }
 
@@ -84,7 +89,7 @@ pub enum ProcessStatus {
 
 pub struct Process {
     /// Open file descriptors
-    pub files: BTreeMap<u32, Arc<RwLock<FileDescriptor>>>, // So that file descriptors can be shared
+    pub files: BTreeMap<u32, Arc<Mutex<FileDescriptor>>>, // So that file descriptors can be shared
     pub next_fd: u32, // TODO: be less naive (if you repeatedly open and close file descriptors you will run out)
     pub mapper: OffsetPageTable<'static>,
     pub thread: Arc<Mutex<Thread>>,
@@ -105,19 +110,17 @@ impl Process {
     /// Reuses the initialisation page tables.
     /// Returns the PID of the new process.
     pub fn create(mapper: OffsetPageTable<'static>) -> u32 {
-        let thread = Arc::new(Mutex::new(Thread::from_func(
-            enter_userspace,
-            None,
-            None,
-            None,
-        )));
+        let pid = NEXT_PID.fetch_add(1, Ordering::Relaxed);
+        let thread = Thread::from_func(enter_userspace, None, None, None);
+        let tag = MutexTag::Owned(format!("Thread lock, pid: {}, tid: {}", pid, thread.tid));
+        let thread = Arc::new(Mutex::new(thread, tag));
 
         let process = Process {
             files: BTreeMap::new(),
             next_fd: 0,
             mapper,
             thread: thread.clone(),
-            pid: NEXT_PID.fetch_add(1, Ordering::Relaxed),
+            pid,
             frames: vec![],
             brk: VirtAddr::new(0),
             brk_initial: VirtAddr::new(0),
@@ -508,18 +511,17 @@ impl Process {
         let mapper =
             unsafe { OffsetPageTable::from_phys_offset(l4_table, self.mapper.phys_offset()) };
 
+        let pid = NEXT_PID.fetch_add(1, Ordering::Relaxed);
+        let thread = Thread::from_func(forked_entry, None, None, Some(frame));
+        let tag = MutexTag::Owned(format!("Thread lock for pid: {}, tid: {}", pid, thread.tid));
+
         let child = Process {
             files: self.files.clone(),
             brk: self.brk,
             brk_initial: self.brk_initial,
             next_fd: self.next_fd,
-            pid: NEXT_PID.fetch_add(1, Ordering::Relaxed),
-            thread: Arc::new(Mutex::new(Thread::from_func(
-                forked_entry,
-                None,
-                None,
-                Some(frame),
-            ))),
+            pid,
+            thread: Arc::new(Mutex::new(thread, tag)),
             frames,
             mapper,
             mmap_base: self.mmap_base,
