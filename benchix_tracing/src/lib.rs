@@ -23,6 +23,14 @@ pub struct TraceEvent<'a> {
 }
 
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy)]
+pub enum LockStatus {
+    Waiting,
+    Acquired,
+    Released,
+    ForceReleased,
+}
+
+#[derive(Serialize, Deserialize, Debug, Eq, PartialEq, Clone, Copy)]
 pub enum TraceType<'a> {
     SyscallBegin { syscall: u64 },
     SyscallEnd { syscall: u64 },
@@ -33,6 +41,7 @@ pub enum TraceType<'a> {
     HeapAllocate { len: u64 },
     HeapDeallocate { base: u64, len: u64 },
     ContextSwitch(Option<ThreadInfo<'a>>),
+    Lock { tag: &'a str, status: LockStatus },
     Msg(&'a str),
 }
 
