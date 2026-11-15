@@ -70,6 +70,8 @@ pub fn init_idt() {
         idt
     })
     .expect("IDT should only be initialised once");
+
+    IDT.get().unwrap().load();
 }
 
 extern "x86-interrupt" fn spurious(_interrupt_stack_frame: InterruptStackFrame) {}

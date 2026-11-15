@@ -11,6 +11,9 @@ struct Cli {
     /// Send trace events to /tmp/debugcon.sock
     #[arg(short, long)]
     trace: bool,
+    /// Capture interrupt logs (for debugging faults)
+    #[arg(short, long)]
+    interrupt_log: bool,
 }
 
 fn main() {
@@ -24,6 +27,14 @@ fn main() {
     println!("Kernel ELF Path {:?}", elf_path);
 
     let mut cmd = std::process::Command::new("qemu-system-x86_64");
+
+    cmd.arg("-accel").arg("tcg");
+
+    if cli.interrupt_log {
+        cmd.arg("-no-reboot");
+        cmd.arg("-d").arg("int,cpu_reset");
+        cmd.arg("-D").arg("qemu.log");
+    }
 
     if cli.debug {
         cmd.arg("-s");
