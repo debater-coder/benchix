@@ -7,11 +7,23 @@ use core::{
 };
 
 use alloc::string::String;
+use benchix_tracing::{LockStatus, TraceType};
+
+use crate::console::trace;
 
 #[derive(Debug)]
 pub enum MutexTag {
     Owned(String),
     Static(&'static str),
+}
+
+impl MutexTag {
+    pub fn get_ref(&self) -> &str {
+        match self {
+            MutexTag::Owned(s) => &s,
+            MutexTag::Static(s) => s,
+        }
+    }
 }
 
 /// Simple Mutex implemented using spinlocks
@@ -48,6 +60,10 @@ impl<T> Deref for MutexGuard<'_, T> {
 
 impl<T> Drop for MutexGuard<'_, T> {
     fn drop(&mut self) {
+        trace(TraceType::Lock {
+            tag: self.outer.tag.get_ref(),
+            status: LockStatus::Released,
+        });
         self.outer.locked.store(false, Ordering::Release);
     }
 }
@@ -62,7 +78,12 @@ impl<T> Mutex<T> {
         }
     }
 
+    #[inline(always)] // This is done so the calling address for traces is that of the caller
     pub fn lock(&self) -> MutexGuard<'_, T> {
+        trace(TraceType::Lock {
+            tag: self.tag.get_ref(),
+            status: LockStatus::Waiting,
+        });
         while self
             .locked
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
@@ -71,10 +92,19 @@ impl<T> Mutex<T> {
             hint::spin_loop();
         }
 
+        trace(TraceType::Lock {
+            tag: self.tag.get_ref(),
+            status: LockStatus::Acquired,
+        });
         MutexGuard { outer: self }
     }
 
+    #[inline(always)] // This is done so the calling address for traces is that of the caller
     pub unsafe fn force_unlock(&self) {
+        trace(TraceType::Lock {
+            tag: self.tag.get_ref(),
+            status: LockStatus::ForceReleased,
+        });
         self.locked.store(false, Ordering::Release);
     }
 }

@@ -27,6 +27,7 @@ pub struct TraceFilters {
     pub heap_allocate: bool,
     pub heap_deallocate: bool,
     pub context_switch: bool,
+    pub lock: bool,
     pub msg: bool,
 }
 
@@ -42,6 +43,7 @@ impl Default for TraceFilters {
             heap_allocate: true,
             heap_deallocate: true,
             context_switch: true,
+            lock: true,
             msg: true,
         }
     }
@@ -59,6 +61,7 @@ impl TraceFilters {
             TraceType::HeapAllocate { len: _ } if self.heap_allocate => true,
             TraceType::HeapDeallocate { base: _, len: _ } if self.heap_deallocate => true,
             TraceType::ContextSwitch(_) if self.context_switch => true,
+            TraceType::Lock { status: _, tag: _ } if self.lock => true,
             TraceType::Msg(_) if self.msg => true,
             _ => false,
         }

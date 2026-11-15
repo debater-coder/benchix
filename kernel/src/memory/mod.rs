@@ -2,10 +2,10 @@ mod heap;
 mod paging;
 pub mod physical;
 
+use crate::HEAP_START;
 use crate::memory::heap::BumpAllocator;
 use crate::memory::physical::PhysicalMemoryManager;
 use crate::sync::{Mutex, MutexTag};
-use crate::{HEAP_START, IOAPIC_START_VIRT};
 use bootloader_api::info::MemoryRegions;
 use x86_64::VirtAddr;
 use x86_64::registers::control::Cr3;
