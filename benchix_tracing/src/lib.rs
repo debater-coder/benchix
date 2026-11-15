@@ -30,7 +30,7 @@ pub enum TraceType<'a> {
     MarkPhysRange(u64, u64),
     MarkUnusableRange(u64, u64),
     FrameDeallocate(u64),
-    HeapAllocate { base: u64, len: u64 },
+    HeapAllocate { len: u64 },
     HeapDeallocate { base: u64, len: u64 },
     ContextSwitch(Option<ThreadInfo<'a>>),
     Msg(&'a str),
