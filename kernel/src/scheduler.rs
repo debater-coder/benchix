@@ -3,12 +3,11 @@ use core::{
     sync::atomic::{AtomicU32, Ordering},
 };
 
+use crate::sync::{Mutex, MutexTag, OnceLock};
 use alloc::{
     borrow::ToOwned, collections::vec_deque::VecDeque, string::String, sync::Arc, vec, vec::Vec,
 };
 use benchix_tracing::{ThreadInfo, TraceType};
-use conquer_once::spin::OnceCell;
-use spin::Mutex;
 use x86_64::{
     VirtAddr,
     instructions::interrupts::without_interrupts,
@@ -19,7 +18,7 @@ use x86_64::{
 use crate::{console::trace, cpu::PerCpu};
 
 /// DANGER LOCK: DISABLE INTERRUPTS BEFORE USE!!!
-static READY: OnceCell<Mutex<VecDeque<Arc<Mutex<Thread>>>>> = OnceCell::uninit();
+static READY: OnceLock<Mutex<VecDeque<Arc<Mutex<Thread>>>>> = OnceLock::new();
 static NEXT_TID: AtomicU32 = AtomicU32::new(0);
 
 /// Used Redox for reference.
@@ -116,7 +115,12 @@ impl Thread {
 
 pub fn init() {
     READY
-        .try_init_once(|| Mutex::new(VecDeque::new()))
+        .try_init_once(|| {
+            Mutex::new(
+                VecDeque::new(),
+                MutexTag::Static(concat!("Scheduler lock", file!(), line!())),
+            )
+        })
         .expect("scheduler::init should only be called once.");
 }
 

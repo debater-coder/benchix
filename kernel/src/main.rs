@@ -7,23 +7,28 @@
     clippy::match_wildcard_for_single_variants,
     internal_features
 )]
-#![feature(abi_x86_interrupt, iterator_try_reduce, core_intrinsics)]
+#![feature(
+    abi_x86_interrupt,
+    iterator_try_reduce,
+    core_intrinsics,
+    const_trait_impl,
+    negative_impls
+)]
 #![no_std]
 #![no_main]
 extern crate alloc;
 
 use core::sync::atomic::Ordering;
 
+use crate::memory::physical::PhysicalMemoryManager;
+use crate::sync::{Mutex, MutexTag, OnceLock};
 use acpi::{AcpiTables, PlatformInfo};
 use alloc::boxed::Box;
-use conquer_once::spin::OnceCell;
 use cpu::PerCpu;
 use filesystem::devfs::Devfs;
 use filesystem::ramdisk::Ramdisk;
 use filesystem::vfs::{Filesystem, VirtualFileSystem};
-use memory::PhysicalMemoryManager;
 use process::{Process, ProcessTable};
-use spin::mutex::Mutex;
 use x86_64::VirtAddr;
 
 #[macro_use]
@@ -39,6 +44,7 @@ mod memory;
 mod panic;
 mod process;
 mod scheduler;
+mod sync;
 mod syscalls;
 
 use crate::console::Console;
@@ -83,8 +89,8 @@ macro_rules! kernel_log {
     };
 }
 
-pub static VFS: OnceCell<VirtualFileSystem> = OnceCell::uninit();
-pub static PMM: OnceCell<Mutex<PhysicalMemoryManager>> = OnceCell::uninit();
+pub static VFS: OnceLock<VirtualFileSystem> = OnceLock::new();
+pub static PMM: OnceLock<Mutex<PhysicalMemoryManager>> = OnceLock::new();
 
 bootloader_api::entry_point!(kernel_main, config = &BOOTLOADER_CONFIG);
 fn kernel_main(boot_info: &'static mut bootloader_api::BootInfo) -> ! {
@@ -106,7 +112,13 @@ fn kernel_main(boot_info: &'static mut bootloader_api::BootInfo) -> ! {
     // The mapper will create kernel memory mappings, which will be frozen from after first process creation.
     // These mappings will be inherited by all future processes.
     let (mut mapper, pmm) = unsafe { memory::init(physical_offset, &boot_info.memory_regions) };
-    PMM.get_or_init(|| Mutex::new(pmm));
+    PMM.try_init_once(move || {
+        Mutex::new(
+            pmm,
+            MutexTag::Static(concat!("Physical memory manager", file!(), line!())),
+        )
+    })
+    .expect("Only init PMM once");
 
     unsafe { PerCpu::init_cpu() };
 
@@ -140,14 +152,15 @@ fn kernel_main(boot_info: &'static mut bootloader_api::BootInfo) -> ! {
             boot_info.ramdisk_len as usize,
         )
     };
-    VFS.init_once(|| {
+    VFS.try_init_once(move || {
         let mut vfs = VirtualFileSystem::new();
         let devfs = Devfs::init(console, 1);
         let ramdisk = unsafe { Ramdisk::from_tar(2, binary) };
         vfs.mount(1, Box::new(devfs), "dev", 0).unwrap();
         vfs.mount(2, Box::new(ramdisk), "bin", 0).unwrap();
         vfs
-    });
+    })
+    .expect("Only init VFS once");
     kernel_log!("VFS initialised");
 
     kernel_log!("Initialising scheduler");

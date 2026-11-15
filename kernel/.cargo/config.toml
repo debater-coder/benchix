@@ -1,0 +1,5 @@
+# TODO: when the kernel is ready
+# [unstable]
+# build-std = ["core", "alloc"]
+# [build]
+# rustflags = ["--cfg", "no_global_oom_handling"]

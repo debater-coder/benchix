@@ -9,16 +9,19 @@
 /// Interrupt 50-5F are PCI interrupts (not yet implemented)
 ///
 /// Interrupt FF is spurious interrupt
-use lazy_static::lazy_static;
 use x86_64::{
     instructions::port::Port,
     structures::idt::{InterruptDescriptorTable, InterruptStackFrame},
 };
 
-use crate::{apic::lapic::lapic_end_of_interrupt, filesystem::devfs::Devfs, scheduler};
+use crate::{
+    apic::lapic::lapic_end_of_interrupt, filesystem::devfs::Devfs, scheduler, sync::OnceLock,
+};
 
-lazy_static! {
-    static ref IDT: InterruptDescriptorTable = {
+pub static IDT: OnceLock<InterruptDescriptorTable> = OnceLock::new();
+
+pub fn init_idt() {
+    IDT.try_init_once(|| {
         let mut idt = InterruptDescriptorTable::new();
 
         {
@@ -64,13 +67,9 @@ lazy_static! {
         idt[0x41].set_handler_fn(keyboard);
 
         idt[0xff].set_handler_fn(spurious);
-
         idt
-    };
-}
-
-pub fn init_idt() {
-    IDT.load();
+    })
+    .expect("IDT should only be initialised once");
 }
 
 extern "x86-interrupt" fn spurious(_interrupt_stack_frame: InterruptStackFrame) {}

@@ -1,10 +1,9 @@
+use crate::sync::{Mutex, MutexTag, OnceLock};
 use alloc::{borrow::ToOwned, string::ToString, sync::Arc, vec, vec::Vec};
-use conquer_once::spin::OnceCell;
 use crossbeam_queue::ArrayQueue;
 use pc_keyboard::{
     DecodedKey, EventDecoder, HandleControl, ScancodeSet, ScancodeSet1, layouts::Us104Key,
 };
-use spin::Mutex;
 use x86_64::instructions::interrupts::without_interrupts;
 
 use crate::{
@@ -13,10 +12,13 @@ use crate::{
     scheduler::{self, Thread},
 };
 
-pub static SCANCODE_QUEUE: OnceCell<ArrayQueue<u8>> = OnceCell::uninit();
+pub static SCANCODE_QUEUE: OnceLock<ArrayQueue<u8>> = OnceLock::new();
 
 /// DANGER LOCK: DISABLE INTERRUPTS BEFORE USE!!!
-pub static WAITING_THREAD: Mutex<Option<Arc<Mutex<Thread>>>> = Mutex::new(None);
+pub static WAITING_THREAD: Mutex<Option<Arc<Mutex<Thread>>>> = Mutex::new(
+    None,
+    MutexTag::Static(concat!("Devfs waiting thread", file!(), line!())),
+);
 
 use super::vfs::{DirectoryEntry, FileType, Filesystem, FilesystemError, Inode};
 
@@ -35,7 +37,10 @@ impl Devfs {
             .try_init_once(|| ArrayQueue::new(100))
             .expect("Devfs::init() can only be called once.");
         Devfs {
-            console: Mutex::new(console),
+            console: Mutex::new(
+                console,
+                MutexTag::Static(concat!("Console lock", file!(), line!())),
+            ),
             root: Arc::new(Inode {
                 dev,
                 inode: 0,
@@ -54,12 +59,18 @@ impl Devfs {
                 minor: Some(1),
                 inner: None,
             }),
-            pending_input: Mutex::new(Vec::new()),
-            scancode_set: Mutex::new(ScancodeSet1::new()),
-            event_decoder: Mutex::new(EventDecoder::new(
-                Us104Key,
-                HandleControl::MapLettersToUnicode,
-            )),
+            pending_input: Mutex::new(
+                Vec::new(),
+                MutexTag::Static(concat!("Pending input lock", file!(), line!())),
+            ),
+            scancode_set: Mutex::new(
+                ScancodeSet1::new(),
+                MutexTag::Static(concat!("Scancode set lock", file!(), line!())),
+            ),
+            event_decoder: Mutex::new(
+                EventDecoder::new(Us104Key, HandleControl::MapLettersToUnicode),
+                MutexTag::Static(concat!("Event decoder lock", file!(), line!())),
+            ),
         }
     }
 

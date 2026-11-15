@@ -1,0 +1,151 @@
+use core::{
+    cell::UnsafeCell,
+    hint,
+    mem::MaybeUninit,
+    ops::{Deref, DerefMut},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
+};
+
+use alloc::string::String;
+
+#[derive(Debug)]
+pub enum MutexTag {
+    Owned(String),
+    Static(&'static str),
+}
+
+/// Simple Mutex implemented using spinlocks
+#[derive(Debug)]
+pub struct Mutex<T> {
+    locked: AtomicBool,
+    inner: UnsafeCell<T>,
+    pub tag: MutexTag,
+}
+
+unsafe impl<T: Send> Send for Mutex<T> {}
+unsafe impl<T: Send> Sync for Mutex<T> {}
+
+impl<'a, T> !Send for MutexGuard<'a, T> {}
+impl<'a, T> !Sync for MutexGuard<'a, T> {}
+
+pub struct MutexGuard<'a, T> {
+    outer: &'a Mutex<T>,
+}
+
+impl<T> DerefMut for MutexGuard<'_, T> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        unsafe { self.outer.inner.as_mut_unchecked() }
+    }
+}
+
+impl<T> Deref for MutexGuard<'_, T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        unsafe { self.outer.inner.as_ref_unchecked() }
+    }
+}
+
+impl<T> Drop for MutexGuard<'_, T> {
+    fn drop(&mut self) {
+        self.outer.locked.store(false, Ordering::Release);
+    }
+}
+
+impl<T> Mutex<T> {
+    /// Creates a Mutex with a given tag.
+    pub const fn new(val: T, tag: MutexTag) -> Self {
+        Self {
+            locked: AtomicBool::new(false),
+            inner: UnsafeCell::new(val),
+            tag,
+        }
+    }
+
+    pub fn lock(&self) -> MutexGuard<'_, T> {
+        while self
+            .locked
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            hint::spin_loop();
+        }
+
+        MutexGuard { outer: self }
+    }
+
+    pub unsafe fn force_unlock(&self) {
+        self.locked.store(false, Ordering::Release);
+    }
+}
+
+const UNINIT: u8 = 0;
+const INITIALISING: u8 = 1;
+const READY: u8 = 2;
+
+pub struct OnceLock<T> {
+    val: UnsafeCell<MaybeUninit<T>>,
+    initialised: AtomicU8,
+}
+
+impl<T> Drop for OnceLock<T> {
+    fn drop(&mut self) {
+        if self.initialised.load(Ordering::Acquire) == READY {
+            unsafe {
+                self.val.as_mut_unchecked().assume_init_drop();
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum OnceLockError {
+    AlreadyInitialised,
+}
+
+impl<T> OnceLock<T> {
+    pub const fn new() -> Self {
+        Self {
+            val: UnsafeCell::new(MaybeUninit::uninit()),
+            initialised: AtomicU8::new(UNINIT),
+        }
+    }
+
+    pub fn try_init_once<F>(&self, initialiser: F) -> Result<(), OnceLockError>
+    where
+        F: FnOnce() -> T,
+    {
+        // Acquire initialise atomically
+        if self
+            .initialised
+            .compare_exchange(UNINIT, INITIALISING, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            // Spin until ready (otherwise unusual state where try_init_once fails
+            // but get() gives None)
+            while self.initialised.load(Ordering::Acquire) != READY {
+                hint::spin_loop();
+            }
+            return Err(OnceLockError::AlreadyInitialised);
+        };
+
+        unsafe {
+            self.val.as_mut_unchecked().write(initialiser());
+        }
+
+        self.initialised.store(READY, Ordering::Release);
+
+        Ok(())
+    }
+
+    pub fn get(&self) -> Option<&T> {
+        if self.initialised.load(Ordering::Acquire) == READY {
+            Some(unsafe { self.val.as_ref_unchecked().assume_init_ref() })
+        } else {
+            None
+        }
+    }
+}
+
+unsafe impl<T: Send + Sync> Send for OnceLock<T> {}
+unsafe impl<T: Send + Sync> Sync for OnceLock<T> {}
