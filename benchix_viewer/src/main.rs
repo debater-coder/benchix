@@ -4,7 +4,7 @@ mod traces;
 /// TODO:
 /// - [x] File save/load
 /// - [x] Start a recording by pressing button
-/// - [ ] Search
+/// - [x] Search
 /// - [x] Trace details panel (right)
 /// - [ ] Summary panel (bottom)
 use anyhow::Result;
@@ -56,6 +56,8 @@ struct App {
     traces: Traces,
     /// Filter displayed events
     filters: TraceFilters,
+    // Filter from last frame
+    old_filters: TraceFilters,
     source: Option<Box<dyn EventSource>>,
     /// Commands to perform internal operations in the app
     commands: Vec<Command>,
@@ -69,6 +71,7 @@ impl App {
         Self {
             traces: Traces::new(),
             filters: Default::default(),
+            old_filters: Default::default(),
             source: None,
             commands: vec![],
             summary_open: true,
@@ -193,6 +196,12 @@ impl eframe::App for App {
             CentralPanel::default().show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Filters");
+                    if ui.button("Select all").clicked() {
+                        take(&mut self.filters);
+                    }
+                    if ui.button("Clear all").clicked() {
+                        self.filters = TraceFilters::cleared();
+                    }
                     ui.toggle_value(&mut self.filters.syscall_begin, "Syscall begin");
                     ui.toggle_value(&mut self.filters.syscall_end, "Syscall end");
                     ui.toggle_value(&mut self.filters.frame_allocate, "Frame allocate");
@@ -212,14 +221,31 @@ impl eframe::App for App {
                     ui.toggle_value(&mut self.filters.msg, "Message");
                 });
 
-                TableBuilder::new(ui)
+                ui.horizontal(|ui| {
+                    ui.text_edit_singleline(&mut self.filters.search);
+                    if ui.small_button("Clear").clicked() {
+                        take(&mut self.filters.search);
+                    }
+                });
+
+                let mut table_builder = TableBuilder::new(ui)
                     .striped(true)
                     .resizable(true)
                     .stick_to_bottom(true)
                     .column(Column::initial(150.).resizable(true))
                     .column(Column::initial(150.).resizable(true))
                     .column(Column::remainder())
-                    .sense(Sense::click())
+                    .sense(Sense::click());
+
+                if let Some(i) = filtered_events
+                    .iter()
+                    .position(|ev| Some(Arc::clone(ev)) == self.selected_event)
+                    && self.old_filters != self.filters
+                {
+                    table_builder = table_builder.scroll_to_row(i, None);
+                }
+
+                table_builder
                     .header(20.0, |mut header| {
                         header.col(|ui| {
                             ui.label("Calling address");
@@ -235,9 +261,10 @@ impl eframe::App for App {
                         body.rows(20.0, filtered_events.len(), |mut row| {
                             let i = row.index();
 
-                            row.set_selected(
-                                self.selected_event == Some(Arc::clone(filtered_events[i])),
-                            );
+                            let selected =
+                                self.selected_event == Some(Arc::clone(filtered_events[i]));
+
+                            row.set_selected(selected);
 
                             row.col(|ui| {
                                 ui.monospace(format!(
@@ -266,11 +293,15 @@ impl eframe::App for App {
                             if row.response().clicked() {
                                 self.selected_event = Some(Arc::clone(filtered_events[i]));
                             }
+                            if row.response().double_clicked() {
+                                take(&mut self.filters);
+                            }
                         });
                     });
             });
         }
 
+        self.old_filters = self.filters.clone();
         self.handle_commands(ui.clone());
     }
 }

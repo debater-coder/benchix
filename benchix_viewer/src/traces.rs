@@ -16,7 +16,7 @@ impl Traces {
     }
 }
 
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[derive(Debug, Clone, Eq, PartialEq)]
 pub struct TraceFilters {
     pub syscall_begin: bool,
     pub syscall_end: bool,
@@ -29,6 +29,7 @@ pub struct TraceFilters {
     pub context_switch: bool,
     pub lock: bool,
     pub msg: bool,
+    pub search: String,
 }
 
 impl Default for TraceFilters {
@@ -45,13 +46,30 @@ impl Default for TraceFilters {
             context_switch: true,
             lock: true,
             msg: true,
+            search: String::new(),
         }
     }
 }
 
 impl TraceFilters {
+    pub fn cleared() -> Self {
+        Self {
+            syscall_begin: false,
+            syscall_end: false,
+            frame_allocate: false,
+            frame_deallocate: false,
+            mark_phys_range: false,
+            mark_unusable_range: false,
+            heap_allocate: false,
+            heap_deallocate: false,
+            context_switch: false,
+            lock: false,
+            msg: false,
+            search: String::new(),
+        }
+    }
     pub fn filter(&self, event: &TraceEvent) -> bool {
-        match event.trace_type {
+        (match event.trace_type {
             TraceType::SyscallBegin { syscall: _ } if self.syscall_begin => true,
             TraceType::SyscallEnd { syscall: _ } if self.syscall_end => true,
             TraceType::FrameAllocate(_) if self.frame_allocate => true,
@@ -68,7 +86,7 @@ impl TraceFilters {
             TraceType::Lock { status: _, tag: _ } if self.lock => true,
             TraceType::Msg(_) if self.msg => true,
             _ => false,
-        }
+        }) && format!("{:?}", event.trace_type).contains(&self.search)
     }
 }
 
