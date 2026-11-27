@@ -216,16 +216,16 @@ impl eframe::App for App {
                     .striped(true)
                     .resizable(true)
                     .stick_to_bottom(true)
-                    .column(Column::initial(120.).resizable(true))
-                    .column(Column::initial(120.).resizable(true))
+                    .column(Column::initial(150.).resizable(true))
+                    .column(Column::initial(150.).resizable(true))
                     .column(Column::remainder())
                     .sense(Sense::click())
                     .header(20.0, |mut header| {
                         header.col(|ui| {
-                            ui.monospace("Calling address");
+                            ui.label("Calling address");
                         });
                         header.col(|ui| {
-                            ui.monospace("Timestamp");
+                            ui.label("Timestamp");
                         });
                         header.col(|ui| {
                             ui.label("Trace");
@@ -240,13 +240,13 @@ impl eframe::App for App {
                             );
 
                             row.col(|ui| {
-                                ui.label(format!(
+                                ui.monospace(format!(
                                     "{:x}",
                                     filtered_events[i].borrow_event().calling_address
                                 ));
                             });
                             row.col(|ui| {
-                                ui.label(format!(
+                                ui.monospace(format!(
                                     "{}",
                                     filtered_events[i].borrow_event().timestamp
                                 ));
