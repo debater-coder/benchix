@@ -11,7 +11,7 @@ use x86_64::VirtAddr;
 use x86_64::registers::control::Cr3;
 use x86_64::structures::paging::{FrameAllocator, Mapper, OffsetPageTable, Page, PageTableFlags};
 
-pub const INITIAL_HEAP_SIZE: u64 = 1024 * 1024;
+pub const INITIAL_HEAP_SIZE: u64 = 4 * 1024 * 1024;
 
 #[global_allocator]
 static ALLOCATOR: Mutex<BumpAllocator> = Mutex::new(

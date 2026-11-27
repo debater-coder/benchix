@@ -58,7 +58,11 @@ impl TraceFilters {
             TraceType::FrameDeallocate(_) if self.frame_deallocate => true,
             TraceType::MarkPhysRange(_, _) if self.mark_phys_range => true,
             TraceType::MarkUnusableRange(_, _) if self.mark_unusable_range => true,
-            TraceType::HeapAllocate { len: _ } if self.heap_allocate => true,
+            TraceType::HeapAllocate {
+                len: _,
+                base: _,
+                align: _,
+            } if self.heap_allocate => true,
             TraceType::HeapDeallocate { base: _, len: _ } if self.heap_deallocate => true,
             TraceType::ContextSwitch(_) if self.context_switch => true,
             TraceType::Lock { status: _, tag: _ } if self.lock => true,

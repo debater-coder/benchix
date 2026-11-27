@@ -36,7 +36,8 @@ unsafe impl GlobalAlloc for Mutex<BumpAllocator> {
 
         let mut bump = self.lock();
 
-        let Ok(base) = align_up(bump.next.as_u64() as usize, align) else {
+        // Minimum alignment of 8
+        let Ok(base) = align_up(bump.next.as_u64() as usize, align.max(8)) else {
             return null_mut();
         };
 
@@ -51,7 +52,11 @@ unsafe impl GlobalAlloc for Mutex<BumpAllocator> {
         bump.next = VirtAddr::new(next as u64);
 
         debug_println!("Heap usage: {}", bump.used);
-        trace(TraceType::HeapAllocate { len: size as u64 });
+        trace(TraceType::HeapAllocate {
+            len: size as u64,
+            base: base as u64,
+            align: align as u64,
+        });
 
         base as *mut u8
     }
