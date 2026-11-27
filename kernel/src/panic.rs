@@ -315,6 +315,7 @@ impl PanicWriter {
 #[panic_handler]
 #[cfg(not(test))]
 pub(crate) fn panic(info: &PanicInfo) -> ! {
+    debug_println!("panic handler start");
     let mut panic_writer = PanicWriter::new();
 
     writeln!(&mut panic_writer, "=== KERNEL PANIC ===\n").ok();

@@ -55,7 +55,7 @@ use bootloader_api::config::Mapping;
 
 pub const HEAP_START: u64 = 0x_ffff_9000_0000_0000;
 pub const KERNEL_STACK_START: u64 = 0xffff_f700_0000_0000;
-pub const KERNEL_STACK_SIZE: u64 = 80 * 1024; // 80 Kb
+pub const KERNEL_STACK_SIZE: u64 = 800 * 1024; // 800 Kb
 pub const LAPIC_START_VIRT: u64 = 0xffff_8fff_ffff_0000;
 pub const IOAPIC_START_VIRT: u64 = 0xffff_a000_0000_0000;
 
