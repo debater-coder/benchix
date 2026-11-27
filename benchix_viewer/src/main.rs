@@ -222,10 +222,10 @@ impl eframe::App for App {
                     .sense(Sense::click())
                     .header(20.0, |mut header| {
                         header.col(|ui| {
-                            ui.label("Calling address");
+                            ui.monospace("Calling address");
                         });
                         header.col(|ui| {
-                            ui.label("Timestamp");
+                            ui.monospace("Timestamp");
                         });
                         header.col(|ui| {
                             ui.label("Trace");
