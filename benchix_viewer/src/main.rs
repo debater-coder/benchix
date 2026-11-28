@@ -17,7 +17,7 @@ use std::mem::take;
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{
-    self, CentralPanel, KeyboardShortcut, MenuBar, Modifiers, Panel, ScrollArea, Sense,
+    self, CentralPanel, KeyboardShortcut, MenuBar, Modifiers, Panel, ScrollArea, Sense, TextEdit,
 };
 
 use crate::file_source::FileSource;
@@ -222,7 +222,7 @@ impl eframe::App for App {
                 });
 
                 ui.horizontal(|ui| {
-                    ui.text_edit_singleline(&mut self.filters.search);
+                    ui.add(TextEdit::singleline(&mut self.filters.search).hint_text("Search"));
                     if ui.small_button("Clear").clicked() {
                         take(&mut self.filters.search);
                     }
