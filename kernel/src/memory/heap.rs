@@ -56,7 +56,14 @@ impl BumpAllocator {
                 last_violation_addr = next_canary as u64;
             }
 
-            next_canary = unsafe { (*next_canary).next };
+            let next = unsafe { (*next_canary).next };
+            assert!(
+                next.is_aligned(),
+                "Heap canary violated! Next address is not aligned. violated at {:x}, found {:x}",
+                next_canary as u64,
+                next as u64
+            );
+            next_canary = next;
         }
 
         if violated_count > 0 {
