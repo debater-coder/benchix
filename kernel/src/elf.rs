@@ -92,7 +92,6 @@ impl<'a> Elf<'a> {
             return Err(ElfError::InvalidHeader);
         }
 
-        debug_println!("hi");
         Ok((0..header_num)
             .map(move |i| header_start + header_size * i)
             .map(|offset| unsafe {

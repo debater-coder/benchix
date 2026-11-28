@@ -79,7 +79,7 @@ impl Thread {
     ) -> Thread {
         let mut thread = Thread {
             context: Context::new(),
-            kstack: vec![0; 2 * 4096],
+            kstack: vec![0; 4 * 4096],
             process,
             tid: NEXT_TID.fetch_add(1, Ordering::Relaxed),
             name,

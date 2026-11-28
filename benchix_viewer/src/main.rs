@@ -294,7 +294,7 @@ impl eframe::App for App {
                                 self.selected_event = Some(Arc::clone(filtered_events[i]));
                             }
                             if row.response().double_clicked() {
-                                take(&mut self.filters);
+                                take(&mut self.filters.search);
                             }
                         });
                     });

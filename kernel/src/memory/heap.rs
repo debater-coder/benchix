@@ -1,6 +1,9 @@
 //! Heap allocator implementation
 
-use core::{alloc::GlobalAlloc, ptr::null_mut};
+use core::{
+    alloc::GlobalAlloc,
+    ptr::{null, null_mut},
+};
 
 use benchix_tracing::TraceType;
 use x86_64::VirtAddr;
@@ -21,11 +24,47 @@ pub struct BumpAllocator {
     /// Exclusive maximum
     pub max: VirtAddr,
     pub used: u64,
+    last_canary: *const Canary,
+}
+
+unsafe impl Send for BumpAllocator {}
+
+#[repr(C)]
+struct Canary {
+    canary: u64,
+    next: *const Canary,
 }
 
 impl BumpAllocator {
     pub const fn new(next: VirtAddr, max: VirtAddr) -> Self {
-        Self { next, max, used: 0 }
+        Self {
+            next,
+            max,
+            used: 0,
+            last_canary: null(),
+        }
+    }
+
+    fn scan(&self) {
+        let mut next_canary = self.last_canary;
+        let mut violated_count = 0;
+        let mut last_violation_addr = 0;
+
+        while !next_canary.is_null() {
+            if unsafe { (*next_canary).canary } != 0xdeadbeef {
+                violated_count += 1;
+                last_violation_addr = next_canary as u64;
+            }
+
+            next_canary = unsafe { (*next_canary).next };
+        }
+
+        if violated_count > 0 {
+            panic!(
+                "{} heap canaries violated! Last violated address {:x}",
+                violated_count, last_violation_addr
+            );
+        }
     }
 }
 
@@ -35,13 +74,17 @@ unsafe impl GlobalAlloc for Mutex<BumpAllocator> {
         let align = layout.align();
 
         let mut bump = self.lock();
+        bump.scan();
 
-        // Minimum alignment of 8
+        // Minimum alignment of 8 (needed for canary)
         let Ok(base) = align_up(bump.next.as_u64() as usize, align.max(8)) else {
             return null_mut();
         };
 
-        let Some(next) = base.checked_add(size) else {
+        let Some(next) = base
+            .checked_add(size)
+            .and_then(|x| x.checked_add(size_of::<Canary>()))
+        else {
             return null_mut();
         };
 
@@ -58,7 +101,18 @@ unsafe impl GlobalAlloc for Mutex<BumpAllocator> {
             align: align as u64,
         });
 
-        base as *mut u8
+        unsafe {
+            core::ptr::write_volatile(
+                base as *mut _,
+                Canary {
+                    canary: 0xdeadbeef,
+                    next: bump.last_canary,
+                },
+            )
+        };
+        bump.last_canary = base as *const _;
+
+        (base + size_of::<Canary>()) as *mut u8
     }
 
     unsafe fn dealloc(&self, _ptr: *mut u8, _layout: core::alloc::Layout) {}
