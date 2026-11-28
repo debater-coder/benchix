@@ -2,7 +2,6 @@
 
 use core::{
     fmt::{Display, Formatter},
-    mem::zeroed,
     ptr::slice_from_raw_parts_mut,
 };
 
@@ -70,13 +69,13 @@ impl PhysicalMemoryManager<'_> {
 
         let bitmap = slice_from_raw_parts_mut(
             (physical_offset.as_u64() + bitmap_region.start) as *mut u64,
-            region_size / 8,
+            highest_address.div_ceil(4096 * 64) as usize,
         );
 
         let bitmap = unsafe { &mut *bitmap };
 
         for mem in &mut *bitmap {
-            *mem = unsafe { zeroed::<u64>() };
+            *mem = u64::MAX;
         }
 
         let mut pmm = PhysicalMemoryManager {
@@ -84,33 +83,27 @@ impl PhysicalMemoryManager<'_> {
             physical_offset,
         };
 
-        trace(TraceType::MarkPhysRange(
-            bitmap_region.start,
-            bitmap_region.end,
-        ));
-
         let bitmap_range = PhysFrame::range_inclusive(
             PhysFrame::containing_address(PhysAddr::new(bitmap_region.start)),
             PhysFrame::containing_address(PhysAddr::new(bitmap_region.end - 1)), // End address is exclusive
         );
 
-        for frame in bitmap_range {
-            pmm.set_frame(frame);
-        }
-
         for region in memory_regions
             .iter()
-            .filter(|region| region.kind != MemoryRegionKind::Usable)
+            .filter(|region| region.kind == MemoryRegionKind::Usable)
         {
-            trace(TraceType::MarkUnusableRange(region.start, region.end));
-            let frame_range = PhysFrame::range_inclusive(
+            let frame_range = PhysFrame::range(
                 PhysFrame::containing_address(PhysAddr::new(region.start)),
                 PhysFrame::containing_address(PhysAddr::new(region.end - 1)), // End address is exclusive
             );
 
             for frame in frame_range {
-                pmm.set_frame(frame);
+                pmm.clear_frame(frame);
             }
+        }
+
+        for frame in bitmap_range {
+            pmm.set_frame(frame);
         }
 
         pmm
