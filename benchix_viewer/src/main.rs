@@ -207,12 +207,16 @@ impl eframe::App for App {
                     ui.toggle_value(&mut self.filters.frame_allocate, "Frame allocate");
                     ui.toggle_value(&mut self.filters.frame_deallocate, "Frame deallocate");
                     ui.toggle_value(
-                        &mut self.filters.mark_phys_range,
-                        "Mark physical memory range",
+                        &mut self.filters.mark_used_for_bitmap,
+                        "Mark frames used for bitmap",
                     );
                     ui.toggle_value(
-                        &mut self.filters.mark_unusable_range,
-                        "Mark unusable frame ranges",
+                        &mut self.filters.mark_usable_range,
+                        "Mark usable frame range",
+                    );
+                    ui.toggle_value(
+                        &mut self.filters.mark_highest_address,
+                        "Mark highest address",
                     );
                     ui.toggle_value(&mut self.filters.heap_allocate, "Heap allocate");
                     ui.toggle_value(&mut self.filters.heap_deallocate, "Heap deallocate");
