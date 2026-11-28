@@ -59,23 +59,27 @@ impl PhysicalMemoryManager<'_> {
             .max()
             .unwrap();
 
-        let region_size: usize = highest_address.div_ceil(4096 * 8) as usize;
+        trace(TraceType::MarkHighestAddress(highest_address));
+
+        // Length of bitmap region in u64s (each frame is 4096, 64 frames per u64)
+        let bitmap_region_len: usize = highest_address.div_ceil(4096 * 64) as usize;
+        let bitmap_region_size = bitmap_region_len as u64 * 8; // Size in bytes
 
         let bitmap_region = memory_regions
             .iter()
             .filter(|region| region.kind == MemoryRegionKind::Usable)
-            .find(|region| region.end - region.start >= region_size as u64)
+            .find(|region| region.end - region.start >= bitmap_region_size)
             .unwrap();
 
         let bitmap = slice_from_raw_parts_mut(
             (physical_offset.as_u64() + bitmap_region.start) as *mut u64,
-            highest_address.div_ceil(4096 * 64) as usize,
+            bitmap_region_len,
         );
 
         let bitmap = unsafe { &mut *bitmap };
 
         for mem in &mut *bitmap {
-            *mem = u64::MAX;
+            *mem = u64::MAX; // Start with all reserved
         }
 
         let mut pmm = PhysicalMemoryManager {
@@ -83,18 +87,30 @@ impl PhysicalMemoryManager<'_> {
             physical_offset,
         };
 
+        // All frames used for bitmap
+        // Must be inclusive to avoid marking a used frame as usable
         let bitmap_range = PhysFrame::range_inclusive(
             PhysFrame::containing_address(PhysAddr::new(bitmap_region.start)),
-            PhysFrame::containing_address(PhysAddr::new(bitmap_region.end - 1)), // End address is exclusive
+            PhysFrame::containing_address(PhysAddr::new(
+                bitmap_region.start + bitmap_region_size - 1,
+            )),
         );
+
+        trace(TraceType::MarkUsedForBitmap(
+            bitmap_region.start,
+            bitmap_region.start + bitmap_region_size - 1,
+        ));
 
         for region in memory_regions
             .iter()
             .filter(|region| region.kind == MemoryRegionKind::Usable)
         {
+            trace(TraceType::MarkUsableRange(region.start, region.end));
+
+            // Must be exclusive to avoid marking a used frame as usable
             let frame_range = PhysFrame::range(
                 PhysFrame::containing_address(PhysAddr::new(region.start)),
-                PhysFrame::containing_address(PhysAddr::new(region.end - 1)), // End address is exclusive
+                PhysFrame::containing_address(PhysAddr::new(region.end)),
             );
 
             for frame in frame_range {
