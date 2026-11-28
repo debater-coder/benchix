@@ -83,23 +83,39 @@ unsafe impl GlobalAlloc for Mutex<BumpAllocator> {
         let mut bump = self.lock();
         bump.scan();
 
-        // Minimum alignment of 8 (needed for canary)
+        // Minimum alignment of 8
         let Ok(base) = align_up(bump.next.as_u64() as usize, align.max(8)) else {
             return null_mut();
         };
 
-        let Some(next) = base
+        let Some(canary_base) = base
             .checked_add(size)
-            .and_then(|x| x.checked_add(size_of::<Canary>()))
+            .and_then(|n| align_up(n, align_of::<Canary>()).ok())
         else {
+            return null_mut();
+        };
+
+        let Some(next) = canary_base.checked_add(size_of::<Canary>()) else {
             return null_mut();
         };
 
         if next > bump.max.as_u64() as usize {
             return null_mut();
         }
+
         bump.used += next as u64 - bump.next.as_u64();
         bump.next = VirtAddr::new(next as u64);
+
+        unsafe {
+            core::ptr::write_volatile(
+                canary_base as *mut _,
+                Canary {
+                    canary: 0xdeadbeef,
+                    next: bump.last_canary,
+                },
+            )
+        };
+        bump.last_canary = canary_base as *const _;
 
         debug_println!("Heap usage: {}", bump.used);
         trace(TraceType::HeapAllocate {
@@ -108,18 +124,7 @@ unsafe impl GlobalAlloc for Mutex<BumpAllocator> {
             align: align as u64,
         });
 
-        unsafe {
-            core::ptr::write_volatile(
-                base as *mut _,
-                Canary {
-                    canary: 0xdeadbeef,
-                    next: bump.last_canary,
-                },
-            )
-        };
-        bump.last_canary = base as *const _;
-
-        (base + size_of::<Canary>()) as *mut u8
+        base as *mut u8
     }
 
     unsafe fn dealloc(&self, _ptr: *mut u8, _layout: core::alloc::Layout) {}
