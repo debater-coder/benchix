@@ -52,6 +52,7 @@ impl Ramdisk {
                 .to_str()
                 .unwrap()
                 .trim_start_matches("./");
+            debug_println!("File: {}", filename);
 
             if size > 0 {
                 let contents = &archive[(offset + 512)..(offset + size + 512)];

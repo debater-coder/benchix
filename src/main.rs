@@ -29,6 +29,7 @@ fn main() {
     let mut cmd = std::process::Command::new("qemu-system-x86_64");
 
     cmd.arg("-accel").arg("tcg");
+    cmd.arg("-m").arg("512M");
 
     if cli.interrupt_log {
         cmd.arg("-no-reboot");

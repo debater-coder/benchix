@@ -47,7 +47,12 @@ in
           sh
           test_process_cleanup
           pkgsStatic.hello
-          pkgsStatic.busybox
+          (pkgsStatic.busybox.override {
+            extraConfig = ''
+              CONFIG_INSTALL_APPLET_DONT y
+              CONFIG_INSTALL_APPLET_SYMLINKS n
+            '';
+          })
         ];
       }
   );
