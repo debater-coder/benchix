@@ -6,7 +6,7 @@
 int main(int argc, char *argv[]) {
   printf("Testing process cleanup...\n");
 
-  char *args[] = {"/bin/hello", "--help"};
+  char *args[] = {"/bin/hello", "--help", 0};
 
   for (int i = 0; i < 1000; i++) {
     printf("Iteration %d...\n", i);
