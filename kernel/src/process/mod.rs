@@ -44,6 +44,12 @@ impl ProcessTable {
             .expect("Only init process table once");
     }
 
+    pub fn get() -> &'static Self {
+        PROCESS_TABLE
+            .get()
+            .expect("Expected ProcessTable::init() to have been called.")
+    }
+
     /// Gets a process by its PID
     /// # Panics
     /// Panics if `ProcessTable::init()` has not been called.
@@ -51,13 +57,7 @@ impl ProcessTable {
     /// Most references to processes should be by PID. Holding this Arc<> for too long
     /// will delay process destruction, so drop this as soon as possible.
     pub fn get_by_pid(pid: u32) -> Option<Arc<Mutex<Process>>> {
-        PROCESS_TABLE
-            .get()
-            .expect("Expected ProcessTable::init() to have been called.")
-            .processes
-            .lock()
-            .get(&pid)
-            .cloned()
+        Self::get().processes.lock().get(&pid).cloned()
     }
 
     /// Used internally when forking or creating a process to add to process table.
@@ -66,12 +66,14 @@ impl ProcessTable {
     fn add_process(process: Process) {
         let tag = MutexTag::Owned(format!("Lock for process, pid: {}", process.pid));
 
-        PROCESS_TABLE
-            .get()
-            .expect("Expected ProcessTable::init() to have been called.")
+        Self::get()
             .processes
             .lock()
             .insert(process.pid, Arc::new(Mutex::new(process, tag)));
+    }
+
+    pub fn remove_process(pid: u32) {
+        Self::get().processes.lock().remove(&pid);
     }
 }
 
@@ -536,6 +538,12 @@ impl Process {
         ProcessTable::add_process(child);
 
         pid
+    }
+}
+
+impl Drop for Process {
+    fn drop(&mut self) {
+        debug_println!("Dropping process {}", self.pid);
     }
 }
 

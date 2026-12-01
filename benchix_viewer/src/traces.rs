@@ -94,7 +94,9 @@ impl TraceFilters {
             TraceType::Lock { status: _, tag: _ } if self.lock => true,
             TraceType::Msg(_) if self.msg => true,
             _ => false,
-        }) && format!("{:?}", event.trace_type).contains(&self.search)
+        }) && format!("{:x?}", event.trace_type)
+            .to_lowercase()
+            .contains(&self.search.to_lowercase())
     }
 }
 

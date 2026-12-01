@@ -41,7 +41,7 @@ impl<'a, T> !Send for MutexGuard<'a, T> {}
 impl<'a, T> !Sync for MutexGuard<'a, T> {}
 
 pub struct MutexGuard<'a, T> {
-    outer: &'a Mutex<T>,
+    pub(self) outer: &'a Mutex<T>,
 }
 
 impl<T> DerefMut for MutexGuard<'_, T> {
@@ -65,6 +65,37 @@ impl<T> Drop for MutexGuard<'_, T> {
             status: LockStatus::Released,
         });
         self.outer.locked.store(false, Ordering::Release);
+    }
+}
+
+impl<'a, T> MutexGuard<'a, T> {
+    pub fn map<U, F>(self, f: F) -> MappedMutexGuard<'a, T, U>
+    where
+        F: Fn(&mut T) -> &mut U,
+    {
+        MappedMutexGuard {
+            data: f(unsafe { self.outer.inner.as_mut_unchecked() }),
+            _outer: self,
+        }
+    }
+}
+
+pub struct MappedMutexGuard<'a, T, U> {
+    data: &'a mut U,
+    _outer: MutexGuard<'a, T>,
+}
+
+impl<T, U> DerefMut for MappedMutexGuard<'_, T, U> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.data
+    }
+}
+
+impl<T, U> Deref for MappedMutexGuard<'_, T, U> {
+    type Target = U;
+
+    fn deref(&self) -> &Self::Target {
+        self.data
     }
 }
 

@@ -11,7 +11,7 @@ use anyhow::Result;
 use benchix_tracing::TraceType;
 use bytesize::ByteSize;
 use egui_extras::{Column, TableBuilder};
-use egui_plot::{Legend, Line, Plot, PlotPoint, PlotPoints, VLine, default_label_formatter};
+use egui_plot::{Legend, Line, Plot, PlotPoint, VLine};
 use rfd::FileDialog;
 use std::fmt::Debug;
 use std::fs::File;

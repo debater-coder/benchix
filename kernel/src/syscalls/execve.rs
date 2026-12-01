@@ -64,17 +64,18 @@ pub(super) fn execve_inner(
     match execve_result {
         Ok(()) => {
             {
-                let process = process.lock(); // In a block to ensure mutex guard is dropped before scheduler
+                let process_inner = process.lock(); // In a block to ensure mutex guard is dropped before scheduler
 
                 // Prevent context switch from saving current state (and overriding execve's work)
                 unsafe { PerCpu::get_cpu() }.current_thread = None;
 
                 // Set entry point of process to switch to the userspace entry point (bypassing normal syscall machinery)
-                process.thread.lock().set_func(enter_userspace);
+                process_inner.thread.lock().set_func(enter_userspace);
 
                 // We need to requeue the thread manually since yield_and_continue() relies on requeuing the current thread
-                enqueue(process.thread.clone());
+                enqueue(process_inner.thread.clone());
             }
+            drop(process);
 
             yield_execution();
 

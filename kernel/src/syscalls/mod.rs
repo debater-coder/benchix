@@ -225,7 +225,16 @@ fn exit(status: i32) -> ! {
         enqueue(thread);
     }
 
+    debug_println!(
+        "Remaining references to process at exit(): {}",
+        Arc::strong_count(&process)
+    );
+    ProcessTable::remove_process(process.lock().pid);
+
     kernel_log!("Process {} exited with code {}", process.lock().pid, status);
+
+    drop(process);
+
     loop {
         scheduler::yield_execution();
     }
@@ -351,6 +360,11 @@ fn waitid(id_type: u32, id: u32) -> u64 {
                     process.lock().waiting.push(get_current_thread());
                     yield_execution(); // yield without enqueue == wait
                 }
+                debug_println!(
+                    "Remaining references to process: {}",
+                    Arc::strong_count(&process)
+                );
+                drop(process);
 
                 0
             } else {
