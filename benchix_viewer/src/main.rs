@@ -320,6 +320,10 @@ impl eframe::App for App {
                     ui.toggle_value(&mut self.filters.heap_allocate, "Heap allocate");
                     ui.toggle_value(&mut self.filters.heap_deallocate, "Heap deallocate");
                     ui.toggle_value(&mut self.filters.report_heap_usage, "Report heap usage");
+                    ui.toggle_value(
+                        &mut self.filters.report_phys_mem_usage,
+                        "Report physical memory usage",
+                    );
                     ui.toggle_value(&mut self.filters.context_switch, "Context switch");
                     ui.toggle_value(&mut self.filters.lock, "Lock");
                     ui.toggle_value(&mut self.filters.msg, "Message");

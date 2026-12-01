@@ -544,6 +544,11 @@ impl Process {
 impl Drop for Process {
     fn drop(&mut self) {
         debug_println!("Dropping process {}", self.pid);
+
+        let mut pmm = PMM.get().unwrap().lock();
+        for frame in self.frames.drain(..) {
+            unsafe { pmm.deallocate_frame(frame) };
+        }
     }
 }
 
