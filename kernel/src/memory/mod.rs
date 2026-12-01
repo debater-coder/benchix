@@ -2,8 +2,10 @@ mod heap;
 mod paging;
 pub mod physical;
 
+use core::slice;
+
 use crate::HEAP_START;
-use crate::memory::heap::BumpAllocator;
+use crate::memory::heap::linked_list::LinkedListAllocator;
 use crate::memory::physical::PhysicalMemoryManager;
 use crate::sync::{Mutex, MutexTag};
 use bootloader_api::info::MemoryRegions;
@@ -14,11 +16,8 @@ use x86_64::structures::paging::{FrameAllocator, Mapper, OffsetPageTable, Page, 
 pub const INITIAL_HEAP_SIZE: u64 = 4 * 1024 * 1024;
 
 #[global_allocator]
-static ALLOCATOR: Mutex<BumpAllocator> = Mutex::new(
-    BumpAllocator::new(
-        VirtAddr::new(HEAP_START),
-        VirtAddr::new(HEAP_START + INITIAL_HEAP_SIZE),
-    ),
+static ALLOCATOR: Mutex<LinkedListAllocator> = Mutex::new(
+    unsafe { LinkedListAllocator::new() },
     MutexTag::Static(concat!("Global allocator lock", file!(), line!())),
 );
 
@@ -49,6 +48,13 @@ pub unsafe fn init(
                 .flush();
         }
     }
+
+    unsafe {
+        ALLOCATOR.lock().add_free_region(slice::from_raw_parts_mut(
+            HEAP_START as usize as *mut u8,
+            INITIAL_HEAP_SIZE as usize,
+        ))
+    };
 
     (mapper, pmm)
 }
