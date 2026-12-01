@@ -113,6 +113,12 @@ impl Thread {
     }
 }
 
+impl Drop for Thread {
+    fn drop(&mut self) {
+        debug_println!("Dropping thread, tid {}", self.tid);
+    }
+}
+
 pub fn init() {
     READY
         .try_init_once(|| {

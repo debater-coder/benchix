@@ -219,7 +219,8 @@ impl eframe::App for App {
                                 plot_ui.line(
                                     Line::new("memory", self.memory_tracker.points.as_slice())
                                         .name("Heap usage (bytes)")
-                                        .allow_band(true),
+                                        .width(1.)
+                                        .allow_band(false),
                                 );
 
                                 if let Some(event) = &self.selected_event {
@@ -359,6 +360,7 @@ impl eframe::App for App {
                                 self.selected_event = Some(Arc::clone(filtered_events[i]));
                             }
                             if row.response().double_clicked() {
+                                self.selected_event = Some(Arc::clone(filtered_events[i]));
                                 take(&mut self.filters.search);
                             }
                         });

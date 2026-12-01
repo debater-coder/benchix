@@ -8,8 +8,12 @@ int main(int argc, char *argv[]) {
 
   char *args[] = {"/bin/hello", "--help", 0};
 
-  for (int i = 0; i < 1000; i++) {
+  for (int i = 0; i < 32; i++) {
     printf("Iteration %d...\n", i);
+    if (fflush(NULL) != 0) {
+      perror("fflush");
+      return 1;
+    }
 
     int pid = fork();
 
