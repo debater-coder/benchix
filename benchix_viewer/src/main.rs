@@ -8,7 +8,10 @@ mod traces;
 /// - [x] Trace details panel (right)
 /// - [ ] Summary panel (bottom)
 use anyhow::Result;
+use benchix_tracing::TraceType;
+use bytesize::ByteSize;
 use egui_extras::{Column, TableBuilder};
+use egui_plot::{Legend, Line, Plot, PlotPoint, PlotPoints, VLine, default_label_formatter};
 use rfd::FileDialog;
 use std::fmt::Debug;
 use std::fs::File;
@@ -51,6 +54,31 @@ enum Command {
     Save,
 }
 
+#[derive(Debug, Default)]
+struct MemoryTracker {
+    pub points: Vec<PlotPoint>,
+    last_len: usize,
+}
+
+impl MemoryTracker {
+    fn update_plot(&mut self, traces: &Vec<Arc<TraceOwned>>) {
+        if traces.len() < self.last_len {
+            // Must have been reset, start from scratch
+            self.last_len = 0;
+            self.points = vec![];
+        }
+
+        for trace in &traces[self.last_len..] {
+            let trace = trace.borrow_event();
+            if let TraceType::ReportHeapUsage(usage) = trace.trace_type {
+                self.points
+                    .push(PlotPoint::new(trace.timestamp as f64, usage as f64));
+            }
+            self.last_len = traces.len();
+        }
+    }
+}
+
 struct App {
     /// Trace events from kernel
     traces: Traces,
@@ -64,6 +92,7 @@ struct App {
     summary_open: bool,
     details_open: bool,
     selected_event: Option<Arc<TraceOwned>>,
+    memory_tracker: MemoryTracker,
 }
 
 impl App {
@@ -77,6 +106,7 @@ impl App {
             summary_open: true,
             details_open: true,
             selected_event: None,
+            memory_tracker: Default::default(),
         }
     }
 }
@@ -116,6 +146,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         {
             let events = self.traces.events.lock().unwrap();
+            self.memory_tracker.update_plot(&events);
             let filtered_events: Vec<_> = events
                 .iter()
                 .filter(|t| self.filters.filter(t.borrow_event()))
@@ -165,10 +196,40 @@ impl eframe::App for App {
                 &mut self.summary_open,
                 |ui| {
                     ScrollArea::vertical().show(ui, |ui| {
-                        ui.heading("Summary panel");
+                        ui.heading("Summary");
                         ui.separator();
+
+                        Plot::new("memory_plot")
+                            .height(ui.available_height())
+                            .legend(Legend::default())
+                            .y_axis_formatter(|grid, _range| {
+                                ByteSize::b(grid.value as u64).display().si().to_string()
+                            })
+                            .label_formatter(|pos| match pos {
+                                egui_plot::HoverPosition::NearDataPoint {
+                                    plot_name: _,
+                                    position,
+                                    index: _,
+                                } => {
+                                    Some(ByteSize::b(position.y as u64).display().si().to_string())
+                                }
+                                _ => None,
+                            })
+                            .show(ui, |plot_ui| {
+                                plot_ui.line(
+                                    Line::new("memory", self.memory_tracker.points.as_slice())
+                                        .name("Heap usage (bytes)")
+                                        .allow_band(true),
+                                );
+
+                                if let Some(event) = &self.selected_event {
+                                    plot_ui.vline(VLine::new(
+                                        "selected",
+                                        event.borrow_event().timestamp as f64,
+                                    ));
+                                }
+                            });
                     });
-                    ui.allocate_space(ui.available_size());
                 },
             );
 
@@ -176,7 +237,7 @@ impl eframe::App for App {
                 .resizable(true)
                 .show_collapsible(ui, &mut self.details_open, |ui| {
                     ScrollArea::both().show(ui, |ui| {
-                        ui.heading("Trace details panel");
+                        ui.heading("Trace details");
                         ui.separator();
                         match &self.selected_event {
                             Some(ev) => {
@@ -190,7 +251,6 @@ impl eframe::App for App {
                             }
                         }
                     });
-                    ui.allocate_space(ui.available_size());
                 });
 
             CentralPanel::default().show(ui, |ui| {
@@ -220,6 +280,7 @@ impl eframe::App for App {
                     );
                     ui.toggle_value(&mut self.filters.heap_allocate, "Heap allocate");
                     ui.toggle_value(&mut self.filters.heap_deallocate, "Heap deallocate");
+                    ui.toggle_value(&mut self.filters.report_heap_usage, "Report heap usage");
                     ui.toggle_value(&mut self.filters.context_switch, "Context switch");
                     ui.toggle_value(&mut self.filters.lock, "Lock");
                     ui.toggle_value(&mut self.filters.msg, "Message");

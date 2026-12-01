@@ -41,6 +41,7 @@ pub enum TraceType<'a> {
     FrameDeallocate(u64),
     HeapAllocate { base: u64, len: u64, align: u64 },
     HeapDeallocate { base: u64, len: u64 },
+    ReportHeapUsage(u64),
     ContextSwitch(Option<ThreadInfo<'a>>),
     Lock { tag: &'a str, status: LockStatus },
     Msg(&'a str),

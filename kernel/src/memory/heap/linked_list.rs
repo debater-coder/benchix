@@ -6,7 +6,7 @@ use core::{
     slice,
 };
 
-use benchix_tracing::TraceType;
+use benchix_tracing::TraceType::{self, ReportHeapUsage};
 
 use crate::{console::trace, memory::heap::align_up, sync::Mutex};
 
@@ -111,6 +111,8 @@ impl Default for BlockFooter {
 pub struct LinkedListAllocator {
     /// Empty initial node
     head: FreeNode,
+    /// Total heap usage
+    usage: u64,
 }
 
 unsafe impl Send for LinkedListAllocator {}
@@ -136,6 +138,7 @@ impl LinkedListAllocator {
     pub const unsafe fn new() -> Self {
         Self {
             head: FreeNode::new(0, None),
+            usage: 0,
         }
     }
 
@@ -236,6 +239,8 @@ impl LinkedListAllocator {
                 // Remove the node from the list
                 let next = current_ref.next;
                 prev.next = next;
+                self.usage += (fit.footer_end - fit.header + fit.gap) as u64;
+                trace(ReportHeapUsage(self.usage));
 
                 // Add excess as free node
                 if fit.excess > 0 {
@@ -306,11 +311,10 @@ unsafe impl GlobalAlloc for Mutex<LinkedListAllocator> {
         let start = header_addr - header.gap;
 
         let mut allocator = self.lock();
-        unsafe {
-            allocator.add_free_region(slice::from_raw_parts_mut(
-                start as *mut u8,
-                footer_addr + size_of::<BlockFooter>() - start,
-            ))
-        };
+        let len = footer_addr + size_of::<BlockFooter>() - start;
+        allocator.usage -= len as u64;
+        trace(ReportHeapUsage(allocator.usage));
+
+        unsafe { allocator.add_free_region(slice::from_raw_parts_mut(start as *mut u8, len)) };
     }
 }
