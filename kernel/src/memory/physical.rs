@@ -18,6 +18,7 @@ use crate::console::trace;
 pub struct PhysicalMemoryManager<'a> {
     bitmap: &'a mut [u64], // 0 for free, 1 for used
     physical_offset: VirtAddr,
+    used: u64,
 }
 
 impl Display for PhysicalMemoryManager<'_> {
@@ -85,6 +86,7 @@ impl PhysicalMemoryManager<'_> {
         let mut pmm = PhysicalMemoryManager {
             bitmap,
             physical_offset,
+            used: 0,
         };
 
         // All frames used for bitmap
@@ -136,6 +138,8 @@ unsafe impl FrameAllocator<Size4KiB> for PhysicalMemoryManager<'_> {
 
                 self.set_frame(frame);
 
+                self.used += 4096;
+                trace(TraceType::ReportPhysMemUsage(self.used));
                 trace(TraceType::FrameAllocate(frame.start_address().as_u64()));
                 return Some(frame);
             }
@@ -148,6 +152,8 @@ unsafe impl FrameAllocator<Size4KiB> for PhysicalMemoryManager<'_> {
 impl FrameDeallocator<Size4KiB> for PhysicalMemoryManager<'_> {
     unsafe fn deallocate_frame(&mut self, frame: PhysFrame<Size4KiB>) {
         trace(TraceType::FrameDeallocate(frame.start_address().as_u64()));
+        self.used -= 4096;
+        trace(TraceType::ReportPhysMemUsage(self.used));
         self.clear_frame(frame);
     }
 }

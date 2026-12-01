@@ -1,12 +1,6 @@
 mod file_source;
 mod socket_source;
 mod traces;
-/// TODO:
-/// - [x] File save/load
-/// - [x] Start a recording by pressing button
-/// - [x] Search
-/// - [x] Trace details panel (right)
-/// - [ ] Summary panel (bottom)
 use anyhow::Result;
 use benchix_tracing::TraceType;
 use bytesize::ByteSize;
@@ -54,13 +48,33 @@ enum Command {
     Save,
 }
 
-#[derive(Debug, Default)]
-struct MemoryTracker {
+#[derive(Debug)]
+struct Tracker<F>
+where
+    F: Fn(TraceType) -> Option<f64>,
+{
     pub points: Vec<PlotPoint>,
     last_len: usize,
+    f: F,
 }
 
-impl MemoryTracker {
+impl<F> Tracker<F>
+where
+    F: Fn(TraceType) -> Option<f64>,
+{
+    fn new(f: F) -> Self {
+        Self {
+            f,
+            points: vec![],
+            last_len: 0,
+        }
+    }
+}
+
+impl<F> Tracker<F>
+where
+    F: Fn(TraceType) -> Option<f64>,
+{
     fn update_plot(&mut self, traces: &Vec<Arc<TraceOwned>>) {
         if traces.len() < self.last_len {
             // Must have been reset, start from scratch
@@ -70,12 +84,28 @@ impl MemoryTracker {
 
         for trace in &traces[self.last_len..] {
             let trace = trace.borrow_event();
-            if let TraceType::ReportHeapUsage(usage) = trace.trace_type {
+            if let Some(y) = (self.f)(trace.trace_type) {
                 self.points
-                    .push(PlotPoint::new(trace.timestamp as f64, usage as f64));
+                    .push(PlotPoint::new(trace.timestamp as f64, y as f64));
             }
             self.last_len = traces.len();
         }
+    }
+}
+
+fn kernel_heap_tracker(event: TraceType) -> Option<f64> {
+    if let TraceType::ReportHeapUsage(usage) = event {
+        Some(usage as f64)
+    } else {
+        None
+    }
+}
+
+fn phys_mem_tracker(event: TraceType) -> Option<f64> {
+    if let TraceType::ReportPhysMemUsage(usage) = event {
+        Some(usage as f64)
+    } else {
+        None
     }
 }
 
@@ -92,7 +122,8 @@ struct App {
     summary_open: bool,
     details_open: bool,
     selected_event: Option<Arc<TraceOwned>>,
-    memory_tracker: MemoryTracker,
+    kernel_heap_tracker: Tracker<fn(TraceType) -> Option<f64>>,
+    phys_mem_tracker: Tracker<fn(TraceType) -> Option<f64>>,
 }
 
 impl App {
@@ -106,7 +137,8 @@ impl App {
             summary_open: true,
             details_open: true,
             selected_event: None,
-            memory_tracker: Default::default(),
+            kernel_heap_tracker: Tracker::new(kernel_heap_tracker),
+            phys_mem_tracker: Tracker::new(phys_mem_tracker),
         }
     }
 }
@@ -146,7 +178,9 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         {
             let events = self.traces.events.lock().unwrap();
-            self.memory_tracker.update_plot(&events);
+            self.kernel_heap_tracker.update_plot(&events);
+            self.phys_mem_tracker.update_plot(&events);
+
             let filtered_events: Vec<_> = events
                 .iter()
                 .filter(|t| self.filters.filter(t.borrow_event()))
@@ -217,9 +251,13 @@ impl eframe::App for App {
                             })
                             .show(ui, |plot_ui| {
                                 plot_ui.line(
-                                    Line::new("memory", self.memory_tracker.points.as_slice())
-                                        .name("Heap usage (bytes)")
-                                        .width(1.)
+                                    Line::new("heap", self.kernel_heap_tracker.points.as_slice())
+                                        .name("Kernel heap usage")
+                                        .allow_band(false),
+                                );
+                                plot_ui.line(
+                                    Line::new("phys", self.phys_mem_tracker.points.as_slice())
+                                        .name("Physical memory usage")
                                         .allow_band(false),
                                 );
 
