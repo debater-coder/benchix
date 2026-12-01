@@ -6,7 +6,9 @@ use core::{
     slice,
 };
 
-use crate::{memory::heap::align_up, sync::Mutex};
+use benchix_tracing::TraceType;
+
+use crate::{console::trace, memory::heap::align_up, sync::Mutex};
 
 pub const FREE_NODE_CANARY: u64 = 0xbaadf00d;
 pub const BLOCK_START_CANARY: u64 = 0xdeadbeef;
@@ -46,16 +48,17 @@ impl FreeNode {
     }
 
     fn total_size(&self) -> usize {
-        return self.size as usize + FREE_NODE_SIZE;
+        return self.size + FREE_NODE_SIZE;
     }
 }
 
 /// Header for redundant error checking on dealloc
+#[repr(C)]
 struct BlockHeader {
-    canary: u64,
     /// Size excluding header
     size: usize,
     gap: usize,
+    canary: u64,
 }
 
 impl BlockHeader {
@@ -186,7 +189,7 @@ impl LinkedListAllocator {
         );
         let block = align_up(start.checked_add(size_of::<BlockHeader>())?, layout.align()).ok()?;
 
-        let gap = start + size_of::<BlockHeader>() - block; // Gap between the minimum header and block start address
+        let gap = block - (start + size_of::<BlockHeader>()); // Gap between the minimum header and block start address
         // 'Push' the header forward to be as close to the block as possible.
         let header = start + (gap / align_of::<BlockHeader>()) * align_of::<BlockHeader>();
 
@@ -265,6 +268,11 @@ unsafe impl GlobalAlloc for Mutex<LinkedListAllocator> {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         let mut allocator = self.lock();
         if let Some(block) = allocator.alloc_first_fit(layout) {
+            trace(TraceType::HeapAllocate {
+                len: layout.size() as u64,
+                base: block as usize as u64,
+                align: layout.align() as u64,
+            });
             block
         } else {
             ptr::null_mut()
@@ -273,8 +281,14 @@ unsafe impl GlobalAlloc for Mutex<LinkedListAllocator> {
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         let base = ptr as usize;
+
+        trace(TraceType::HeapDeallocate {
+            len: layout.size() as u64,
+            base: base as usize as u64,
+        });
+
         let header_addr = (base - size_of::<BlockHeader>()) & !(align_of::<BlockHeader>() - 1);
-        let header = unsafe { (header_addr as *mut BlockHeader).as_ref().unwrap() };
+        let header = unsafe { (header_addr as *mut BlockHeader).as_mut().unwrap() };
         header.check(layout.size());
 
         let footer_addr = align_up(
@@ -282,8 +296,12 @@ unsafe impl GlobalAlloc for Mutex<LinkedListAllocator> {
             align_of::<BlockFooter>(),
         )
         .expect("align failed");
-        let footer = unsafe { (footer_addr as *mut BlockFooter).as_ref().unwrap() };
+        let footer = unsafe { (footer_addr as *mut BlockFooter).as_mut().unwrap() };
         footer.check();
+
+        // Poison header and footer canaries so they can't be used again
+        header.canary = !header.canary;
+        footer.canary = !footer.canary;
 
         let start = header_addr - header.gap;
 

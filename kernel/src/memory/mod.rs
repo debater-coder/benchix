@@ -2,6 +2,7 @@ mod heap;
 mod paging;
 pub mod physical;
 
+use core::alloc::{GlobalAlloc, Layout};
 use core::slice;
 
 use crate::HEAP_START;
@@ -53,7 +54,10 @@ pub unsafe fn init(
         ALLOCATOR.lock().add_free_region(slice::from_raw_parts_mut(
             HEAP_START as usize as *mut u8,
             INITIAL_HEAP_SIZE as usize,
-        ))
+        ));
+        {
+            ALLOCATOR.alloc(Layout::from_size_align(100, 64).unwrap())
+        };
     };
 
     (mapper, pmm)
