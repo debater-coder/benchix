@@ -611,8 +611,7 @@ dependencies = [
 [[package]]
 name = "bootloader"
 version = "0.11.17"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d861319d747a01da5d4d680500b7f808607f902a286b476bd51f991612e39d8e"
+source = "git+https://github.com/debater-coder/bootloader#bab233aca703bdbb334fa525d71acb8ccb6339db"
 dependencies = [
  "anyhow",
  "bootloader-boot-config",
@@ -626,8 +625,7 @@ dependencies = [
 [[package]]
 name = "bootloader-boot-config"
 version = "0.11.17"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b688f587df1a3157a22f82d5f6426e8625d13d0706a4672424398aaee7e33cd"
+source = "git+https://github.com/debater-coder/bootloader#bab233aca703bdbb334fa525d71acb8ccb6339db"
 dependencies = [
  "serde",
 ]
