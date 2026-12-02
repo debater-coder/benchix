@@ -4,10 +4,9 @@ use core::{
 };
 
 use crate::sync::{Mutex, MutexTag, OnceLock};
-use alloc::{
-    borrow::ToOwned, collections::vec_deque::VecDeque, string::String, sync::Arc, vec, vec::Vec,
-};
+use alloc::{borrow::ToOwned, string::String, sync::Arc, vec, vec::Vec};
 use benchix_tracing::{ThreadInfo, TraceType};
+use crossbeam_queue::ArrayQueue;
 use x86_64::{
     VirtAddr,
     instructions::interrupts::without_interrupts,
@@ -18,8 +17,10 @@ use x86_64::{
 use crate::{console::trace, cpu::PerCpu};
 
 /// DANGER LOCK: DISABLE INTERRUPTS BEFORE USE!!!
-static READY: OnceLock<Mutex<VecDeque<Arc<Mutex<Thread>>>>> = OnceLock::new();
+static READY: OnceLock<Mutex<ArrayQueue<Arc<Mutex<Thread>>>>> = OnceLock::new();
 static NEXT_TID: AtomicU32 = AtomicU32::new(0);
+
+pub const MAX_WAITING_THREADS: usize = 1024;
 
 /// Used Redox for reference.
 /// <https://gitlab.redox-os.org/redox-os/kernel/-/blob/master/src/context/arch/x86_64.rs?ref_type=heads>
@@ -123,7 +124,7 @@ pub fn init() {
     READY
         .try_init_once(|| {
             Mutex::new(
-                VecDeque::new(),
+                ArrayQueue::new(MAX_WAITING_THREADS),
                 MutexTag::Static(concat!("Scheduler lock", file!(), line!())),
             )
         })
@@ -136,7 +137,8 @@ pub fn enqueue(thread: Arc<Mutex<Thread>>) {
             .get()
             .expect("scheduler::init should have been called")
             .lock()
-            .push_back(thread);
+            .push(thread)
+            .expect("Exceeded max threads");
     });
 }
 
@@ -248,7 +250,7 @@ pub fn yield_execution() {
                 .get()
                 .expect("scheduler::init should have been called")
                 .lock()
-                .pop_front()
+                .pop()
         }
         .unwrap_or(cpu.idle_thread.clone());
 
