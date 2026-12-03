@@ -127,7 +127,7 @@ impl<T> Mutex<T> {
             hint::spin_loop();
             #[cfg(feature = "stuck-lock-panic")]
             {
-                if count > 100 {
+                if count > 10_000 {
                     panic!("Lock is stuck: {:?}", self.tag);
                 }
                 count += 1;

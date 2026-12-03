@@ -1,4 +1,3 @@
-use alloc::boxed::Box;
 /// # Handles IDT
 /// Even if a device uses less than 16 IRQs we still reserve 16 to keep things aligned nicely (and for prioritisation)
 ///
@@ -16,7 +15,7 @@ use x86_64::{
 };
 
 use crate::{
-    PMM, apic::lapic::lapic_end_of_interrupt, filesystem::devfs::Devfs, scheduler, sync::OnceLock,
+    apic::lapic::lapic_end_of_interrupt, filesystem::devfs::Devfs, scheduler, sync::OnceLock,
 };
 
 pub static IDT: OnceLock<InterruptDescriptorTable> = OnceLock::new();
@@ -86,10 +85,6 @@ extern "x86-interrupt" fn lapic_timer(_interrupt_stack_frame: InterruptStackFram
 
 extern "x86-interrupt" fn keyboard(_interrupt_stack_frame: InterruptStackFrame) {
     let mut ps2_port = Port::<u8>::new(0x60);
-
-    let guard = PMM.get().unwrap().lock();
-    Box::leak(Box::new(guard));
-
     Devfs::push_scancode(unsafe { ps2_port.read() });
 
     unsafe { lapic_end_of_interrupt() }
