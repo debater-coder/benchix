@@ -1,4 +1,5 @@
 use core::arch::asm;
+use core::fmt::Display;
 use core::panic::PanicInfo;
 use core::sync::atomic::AtomicBool;
 use core::sync::atomic::AtomicU64;
@@ -116,7 +117,7 @@ pub struct StackFrame {
 }
 
 impl StackFrame {
-    fn from_current() -> Self {
+    pub fn from_current() -> Self {
         let rbp: u64;
         unsafe { asm!("mov {}, rbp", out(reg) rbp, options(nomem, nostack, preserves_flags)) }
 
@@ -127,14 +128,56 @@ impl StackFrame {
     }
 }
 
-struct StackWalker {
+pub struct StackWalker {
     current_frame: StackFrame,
 }
 
 impl StackWalker {
-    fn new(frame: StackFrame) -> Self {
+    pub fn new(frame: StackFrame) -> Self {
         StackWalker {
             current_frame: frame,
+        }
+    }
+
+    pub fn print_stack_trace(&mut self, writer: &mut impl Write) {
+        writeln!(writer, "Call trace:").ok();
+
+        let elf = Elf::new(unsafe {
+            slice::from_raw_parts(
+                (VirtAddr::new(PHYS_MEM_OFFSET.load(Ordering::SeqCst))
+                    + KERNEL_ADDR.load(Ordering::SeqCst))
+                .as_ptr(),
+                KERNEL_LEN.load(Ordering::SeqCst) as usize,
+            )
+        })
+        .ok();
+
+        let res = match &elf {
+            Some(elf) => elf.get_symbols().ok(),
+            None => None,
+        };
+
+        for (i, frame) in self.take(48).enumerate() {
+            let closest_symbol = match (&elf, &res) {
+                (Some(elf), Some((symbols, strtab))) => {
+                    find_closest_symbol(elf, frame.rip, symbols, *strtab)
+                }
+                _ => None,
+            };
+
+            if let Some(symbol) = closest_symbol {
+                writeln!(
+                    writer,
+                    "#{} [0x{:x}] <{:#}+0x{:x}>",
+                    i,
+                    frame.rip,
+                    rustc_demangle::demangle(symbol.name),
+                    frame.rip - symbol.addr
+                )
+                .ok();
+            } else {
+                writeln!(writer, "#{} [0x{:x}] <unknown>", i, frame.rip).ok();
+            }
         }
     }
 }
@@ -224,52 +267,9 @@ impl PanicWriter {
         }
 
         PanicWriter {
+            #[allow(clippy::deref_addrof)]
             buffer: unsafe { &mut *&raw mut PANIC_WRITER_BUFFER },
             cursor: 0,
-        }
-    }
-
-    pub fn print_stack_trace(&mut self, frame: StackFrame) {
-        writeln!(self, "Call trace:").ok();
-
-        let walker = StackWalker::new(frame);
-
-        let elf = Elf::new(unsafe {
-            slice::from_raw_parts(
-                (VirtAddr::new(PHYS_MEM_OFFSET.load(Ordering::SeqCst))
-                    + KERNEL_ADDR.load(Ordering::SeqCst))
-                .as_ptr(),
-                KERNEL_LEN.load(Ordering::SeqCst) as usize,
-            )
-        })
-        .ok();
-
-        let res = match &elf {
-            Some(elf) => elf.get_symbols().ok(),
-            None => None,
-        };
-
-        for (i, frame) in walker.take(48).enumerate() {
-            let closest_symbol = match (&elf, &res) {
-                (Some(elf), Some((symbols, strtab))) => {
-                    find_closest_symbol(elf, frame.rip, symbols, *strtab)
-                }
-                _ => None,
-            };
-
-            if let Some(symbol) = closest_symbol {
-                writeln!(
-                    self,
-                    "#{} [0x{:x}] <{:#}+0x{:x}>",
-                    i,
-                    frame.rip,
-                    rustc_demangle::demangle(symbol.name),
-                    frame.rip - symbol.addr
-                )
-                .ok();
-            } else {
-                writeln!(self, "#{} [0x{:x}] <unknown>", i, frame.rip).ok();
-            }
         }
     }
 
@@ -321,7 +321,7 @@ pub(crate) fn panic(info: &PanicInfo) -> ! {
 
     writeln!(&mut panic_writer, "=== KERNEL PANIC ===\n").ok();
     writeln!(&mut panic_writer, "panicked: {}\n", info).ok();
-    panic_writer.print_stack_trace(StackFrame::from_current());
+    StackWalker::new(StackFrame::from_current()).print_stack_trace(&mut panic_writer);
     writeln!(&mut panic_writer, "panicked: {}\n", info).ok();
     panic_writer.finish();
 }

@@ -5,6 +5,7 @@
     clippy::cast_sign_loss,
     clippy::uninlined_format_args,
     clippy::match_wildcard_for_single_variants,
+    clippy::inline_always,
     internal_features
 )]
 #![feature(
@@ -46,6 +47,7 @@ mod process;
 mod scheduler;
 mod sync;
 mod syscalls;
+mod utils;
 
 use crate::console::Console;
 use alloc::{slice, vec};

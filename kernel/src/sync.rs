@@ -10,6 +10,8 @@ use alloc::string::String;
 use benchix_tracing::{LockStatus, TraceType};
 
 use crate::console::trace;
+#[cfg(feature = "stuck-lock-panic")]
+use crate::panic::StackFrame;
 
 #[derive(Debug)]
 pub enum MutexTag {
@@ -20,7 +22,7 @@ pub enum MutexTag {
 impl MutexTag {
     pub fn get_ref(&self) -> &str {
         match self {
-            MutexTag::Owned(s) => &s,
+            MutexTag::Owned(s) => s,
             MutexTag::Static(s) => s,
         }
     }
@@ -32,13 +34,17 @@ pub struct Mutex<T> {
     locked: AtomicBool,
     inner: UnsafeCell<T>,
     pub tag: MutexTag,
+    #[cfg(feature = "stuck-lock-panic")]
+    stacktrace_buf: UnsafeCell<[u8; 1024]>,
+    #[cfg(feature = "stuck-lock-panic")]
+    stacktrace_offset: UnsafeCell<usize>,
 }
 
 unsafe impl<T: Send> Send for Mutex<T> {}
 unsafe impl<T: Send> Sync for Mutex<T> {}
 
-impl<'a, T> !Send for MutexGuard<'a, T> {}
-impl<'a, T> !Sync for MutexGuard<'a, T> {}
+impl<T> !Send for MutexGuard<'_, T> {}
+impl<T> !Sync for MutexGuard<'_, T> {}
 
 pub struct MutexGuard<'a, T> {
     pub(self) outer: &'a Mutex<T>,
@@ -106,6 +112,10 @@ impl<T> Mutex<T> {
             locked: AtomicBool::new(false),
             inner: UnsafeCell::new(val),
             tag,
+            #[cfg(feature = "stuck-lock-panic")]
+            stacktrace_buf: UnsafeCell::new([0u8; _]),
+            #[cfg(feature = "stuck-lock-panic")]
+            stacktrace_offset: UnsafeCell::new(0),
         }
     }
 
@@ -127,11 +137,32 @@ impl<T> Mutex<T> {
             hint::spin_loop();
             #[cfg(feature = "stuck-lock-panic")]
             {
-                if count > 10_000 {
-                    panic!("Lock is stuck: {:?}", self.tag);
-                }
+                assert!(
+                    count <= 10_000,
+                    "Lock is stuck: {:?}\n{}",
+                    self.tag,
+                    unsafe {
+                        str::from_utf8_unchecked(
+                            &self.stacktrace_buf.as_ref_unchecked()
+                                [..*self.stacktrace_offset.as_ref_unchecked()],
+                        )
+                    }
+                );
                 count += 1;
             }
+        }
+
+        // Lock acquired
+
+        #[cfg(feature = "stuck-lock-panic")]
+        {
+            // update stackframes
+            use crate::{panic::StackWalker, utils::BufWriter};
+
+            let mut buf_writer = BufWriter::new(unsafe { self.stacktrace_buf.as_mut_unchecked() });
+            StackWalker::new(StackFrame::from_current()).print_stack_trace(&mut buf_writer);
+
+            *unsafe { self.stacktrace_offset.as_mut_unchecked() } = buf_writer.offset();
         }
 
         trace(TraceType::Lock {
