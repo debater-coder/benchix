@@ -13,7 +13,8 @@
     iterator_try_reduce,
     core_intrinsics,
     const_trait_impl,
-    negative_impls
+    negative_impls,
+    pointer_is_aligned_to
 )]
 #![no_std]
 #![no_main]

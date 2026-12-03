@@ -10,9 +10,9 @@ use benchix_tracing::TraceType::{self, ReportHeapUsage};
 
 use crate::{console::trace, memory::heap::align_up, sync::Mutex};
 
-pub const FREE_NODE_CANARY: u64 = 0xbaadf00d;
-pub const BLOCK_START_CANARY: u64 = 0xdeadbeef;
-pub const BLOCK_END_CANARY: u64 = 0xdecafbad;
+pub const FREE_NODE_CANARY: u64 = 0xbaad_f00d;
+pub const BLOCK_START_CANARY: u64 = 0xdead_beef;
+pub const BLOCK_END_CANARY: u64 = 0xdeca_fbad;
 
 /// Free space node
 #[repr(C)]
@@ -48,7 +48,7 @@ impl FreeNode {
     }
 
     fn total_size(&self) -> usize {
-        return self.size + FREE_NODE_SIZE;
+        self.size + FREE_NODE_SIZE
     }
 }
 
@@ -144,8 +144,8 @@ impl LinkedListAllocator {
 
     /// Add a free node the allocator.
     ///
-    /// Panics if region is not at least FREE_NODE_SIZE
-    /// and has alignment of FREE_NODE_ALIGN.
+    /// Panics if region is not at least `FREE_NODE_SIZE`
+    /// and has alignment of `FREE_NODE_ALIGN`.
     pub unsafe fn add_free_region(&mut self, region: &'static mut [u8]) {
         // TODO: coalescing
         let base = region.as_ptr() as usize;
@@ -168,7 +168,8 @@ impl LinkedListAllocator {
             current_free = next;
         }
 
-        let node_ptr = region.as_mut_ptr() as *mut FreeNode;
+        #[allow(clippy::cast_ptr_alignment)]
+        let node_ptr = region.as_mut_ptr().cast::<FreeNode>();
         unsafe {
             let current_free = current_free.as_mut().unwrap();
             node_ptr.write(FreeNode::new(
@@ -185,9 +186,7 @@ impl LinkedListAllocator {
         // 1. Must fit block start, layout, and block end
         assert_eq!(
             start,
-            align_up(start, align_of::<BlockHeader>())
-                .ok()
-                .expect("Alignment"),
+            align_up(start, align_of::<BlockHeader>()).expect("Alignment"),
             "Header should already be aligned"
         );
         let block = align_up(start.checked_add(size_of::<BlockHeader>())?, layout.align()).ok()?;
@@ -206,9 +205,7 @@ impl LinkedListAllocator {
             "Footer should be aligned to free node"
         );
         let region_end = start + free_node.total_size();
-        let Some(excess) = region_end.checked_sub(footer_end) else {
-            return None;
-        };
+        let excess = region_end.checked_sub(footer_end)?;
         if excess > 0 && excess < FREE_NODE_SIZE {
             // Can't have a nonzero excess that cannot fit a free node
             return None;
@@ -248,7 +245,7 @@ impl LinkedListAllocator {
                         self.add_free_region(slice::from_raw_parts_mut(
                             fit.footer_end as *mut u8,
                             fit.excess,
-                        ))
+                        ));
                     };
                 }
 
@@ -256,7 +253,7 @@ impl LinkedListAllocator {
                 unsafe {
                     (fit.header as *mut BlockHeader)
                         .write(BlockHeader::new(layout.size(), fit.gap));
-                    (fit.footer as *mut BlockFooter).write(Default::default());
+                    (fit.footer as *mut BlockFooter).write(BlockFooter::default());
                 }
 
                 return Some(fit.block as *mut u8);
@@ -289,7 +286,7 @@ unsafe impl GlobalAlloc for Mutex<LinkedListAllocator> {
 
         trace(TraceType::HeapDeallocate {
             len: layout.size() as u64,
-            base: base as usize as u64,
+            base: base as u64,
         });
 
         let header_addr = (base - size_of::<BlockHeader>()) & !(align_of::<BlockHeader>() - 1);

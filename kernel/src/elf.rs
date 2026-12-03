@@ -97,6 +97,11 @@ impl<'a> Elf<'a> {
             .map(|offset| unsafe {
                 let ptr = self.binary[offset..(offset + size_of::<ProgramHeaderEntry>())].as_ptr();
                 debug_println!("program header pointer {:x?}", ptr);
+                assert!(
+                    ptr.is_aligned_to(align_of::<ProgramHeaderEntry>()),
+                    "Misaligned program header"
+                );
+                #[allow(clippy::cast_ptr_alignment)]
                 &*ptr.cast::<ProgramHeaderEntry>()
             }))
     }

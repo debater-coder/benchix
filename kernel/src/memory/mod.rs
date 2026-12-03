@@ -55,9 +55,7 @@ pub unsafe fn init(
             HEAP_START as usize as *mut u8,
             INITIAL_HEAP_SIZE as usize,
         ));
-        {
-            ALLOCATOR.alloc(Layout::from_size_align(100, 64).unwrap())
-        };
+        ALLOCATOR.alloc(Layout::from_size_align(100, 64).unwrap());
     };
 
     (mapper, pmm)

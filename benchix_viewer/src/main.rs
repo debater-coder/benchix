@@ -75,7 +75,7 @@ impl<F> Tracker<F>
 where
     F: Fn(TraceType) -> Option<f64>,
 {
-    fn update_plot(&mut self, traces: &Vec<Arc<TraceOwned>>) {
+    fn update_plot(&mut self, traces: &[Arc<TraceOwned>]) {
         if traces.len() < self.last_len {
             // Must have been reset, start from scratch
             self.last_len = 0;
@@ -85,8 +85,7 @@ where
         for trace in &traces[self.last_len..] {
             let trace = trace.borrow_event();
             if let Some(y) = (self.f)(trace.trace_type) {
-                self.points
-                    .push(PlotPoint::new(trace.timestamp as f64, y as f64));
+                self.points.push(PlotPoint::new(trace.timestamp as f64, y));
             }
             self.last_len = traces.len();
         }

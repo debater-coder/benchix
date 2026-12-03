@@ -230,7 +230,7 @@ impl<T> OnceLock<T> {
                 hint::spin_loop();
             }
             return Err(OnceLockError::AlreadyInitialised);
-        };
+        }
 
         unsafe {
             self.val.as_mut_unchecked().write(initialiser());

@@ -37,11 +37,11 @@ impl BumpAllocator {
 
     fn scan(&self) {
         let mut next_canary = self.last_canary;
-        let mut violated_count = 0;
+        let mut violated_count: u32 = 0;
         let mut last_violation_addr = 0;
 
         while !next_canary.is_null() {
-            if unsafe { (*next_canary).canary } != 0xdeadbeef {
+            if unsafe { (*next_canary).canary } != 0xdead_beef {
                 violated_count += 1;
                 last_violation_addr = next_canary as u64;
             }
@@ -56,12 +56,12 @@ impl BumpAllocator {
             next_canary = next;
         }
 
-        if violated_count > 0 {
-            panic!(
-                "{} heap canaries violated! Last violated address {:x}",
-                violated_count, last_violation_addr
-            );
-        }
+        assert!(
+            violated_count == 0,
+            "{} heap canaries violated! Last violated address {:x}",
+            violated_count,
+            last_violation_addr
+        );
     }
 }
 
@@ -100,10 +100,10 @@ unsafe impl GlobalAlloc for Mutex<BumpAllocator> {
             core::ptr::write_volatile(
                 canary_base as *mut _,
                 Canary {
-                    canary: 0xdeadbeef,
+                    canary: 0xdead_beef,
                     next: bump.last_canary,
                 },
-            )
+            );
         };
         bump.last_canary = canary_base as *const _;
 
