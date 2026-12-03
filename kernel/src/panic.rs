@@ -101,9 +101,10 @@ pub static PHYS_MEM_OFFSET: AtomicU64 = AtomicU64::new(0);
 pub static KERNEL_LEN: AtomicU64 = AtomicU64::new(0);
 pub static KERNEL_ADDR: AtomicU64 = AtomicU64::new(0);
 pub static KERNEL_IMAGE_OFFSET: AtomicU64 = AtomicU64::new(0);
+static mut PANIC_WRITER_BUFFER: [u8; 65536] = [0; _];
 
 pub struct PanicWriter {
-    buffer: [u8; 65536],
+    buffer: &'static mut [u8],
     cursor: usize,
 }
 
@@ -212,7 +213,6 @@ fn find_closest_symbol<'a>(
 }
 
 impl PanicWriter {
-    #[allow(clippy::large_stack_arrays)]
     pub fn new() -> Self {
         interrupts::disable();
 
@@ -224,7 +224,7 @@ impl PanicWriter {
         }
 
         PanicWriter {
-            buffer: [0; _],
+            buffer: unsafe { &mut *&raw mut PANIC_WRITER_BUFFER },
             cursor: 0,
         }
     }
@@ -296,7 +296,7 @@ impl PanicWriter {
                 frame_buffer: framebuffer,
             };
 
-            let _ = unsafe { console.write_str(str::from_utf8_unchecked(self.buffer.as_slice())) };
+            let _ = unsafe { console.write_str(str::from_utf8_unchecked(self.buffer)) };
         }
 
         loop {
@@ -316,6 +316,7 @@ impl PanicWriter {
 #[cfg(not(test))]
 pub(crate) fn panic(info: &PanicInfo) -> ! {
     debug_println!("panic handler start");
+    debug_println!("panicked: {}", info);
     let mut panic_writer = PanicWriter::new();
 
     writeln!(&mut panic_writer, "=== KERNEL PANIC ===\n").ok();

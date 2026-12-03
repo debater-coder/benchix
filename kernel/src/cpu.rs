@@ -41,7 +41,7 @@ impl PerCpu {
     pub unsafe fn init_cpu() {
         let tss = Box::leak(Box::new(TaskStateSegment::new()));
         tss.interrupt_stack_table[DOUBLE_FAULT_IST_INDEX as usize] = {
-            const STACK_SIZE: usize = 4096 * 5;
+            const STACK_SIZE: usize = 4096 * 100;
             static mut STACK: [u8; STACK_SIZE] = [0; STACK_SIZE];
 
             #[allow(unused_unsafe)]

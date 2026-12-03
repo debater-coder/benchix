@@ -115,12 +115,23 @@ impl<T> Mutex<T> {
             tag: self.tag.get_ref(),
             status: LockStatus::Waiting,
         });
+
+        #[allow(unused_variables, unused_mut)]
+        let mut count = 0;
+
         while self
             .locked
             .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
             .is_err()
         {
             hint::spin_loop();
+            #[cfg(feature = "stuck-lock-panic")]
+            {
+                if count > 100 {
+                    panic!("Lock is stuck: {:?}", self.tag);
+                }
+                count += 1;
+            }
         }
 
         trace(TraceType::Lock {
