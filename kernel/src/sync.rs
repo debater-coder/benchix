@@ -11,6 +11,8 @@ use benchix_tracing::{LockStatus, TraceType};
 
 use crate::console::trace;
 
+// TODO: IRQ-safe lock
+
 #[derive(Debug)]
 pub enum MutexTag {
     Owned(String),

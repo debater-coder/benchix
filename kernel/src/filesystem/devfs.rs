@@ -167,6 +167,9 @@ impl Filesystem for Devfs {
 
             *lock = lock[len..].to_owned();
 
+            // Clear the waiting thread
+            WAITING_THREAD.lock().take();
+
             debug_print!("end of wait");
 
             Ok(len)

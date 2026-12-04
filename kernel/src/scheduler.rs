@@ -1,9 +1,9 @@
 use core::{
-    mem::offset_of,
+    mem::{forget, offset_of},
     sync::atomic::{AtomicU32, Ordering},
 };
 
-use crate::sync::{Mutex, MutexTag, OnceLock};
+use crate::sync::{Mutex, OnceLock};
 use alloc::{borrow::ToOwned, string::String, sync::Arc, vec, vec::Vec};
 use benchix_tracing::{ThreadInfo, TraceType};
 use crossbeam_queue::ArrayQueue;
@@ -16,8 +16,7 @@ use x86_64::{
 
 use crate::{console::trace, cpu::PerCpu};
 
-/// DANGER LOCK: DISABLE INTERRUPTS BEFORE USE!!!
-static READY: OnceLock<Mutex<ArrayQueue<Arc<Mutex<Thread>>>>> = OnceLock::new();
+static READY: OnceLock<ArrayQueue<Arc<Mutex<Thread>>>> = OnceLock::new();
 static NEXT_TID: AtomicU32 = AtomicU32::new(0);
 
 pub const MAX_WAITING_THREADS: usize = 1024;
@@ -122,12 +121,7 @@ impl Drop for Thread {
 
 pub fn init() {
     READY
-        .try_init_once(|| {
-            Mutex::new(
-                ArrayQueue::new(MAX_WAITING_THREADS),
-                MutexTag::Static(concat!("Scheduler lock", file!(), line!())),
-            )
-        })
+        .try_init_once(|| ArrayQueue::new(MAX_WAITING_THREADS))
         .expect("scheduler::init should only be called once.");
 }
 
@@ -136,7 +130,6 @@ pub fn enqueue(thread: Arc<Mutex<Thread>>) {
         READY
             .get()
             .expect("scheduler::init should have been called")
-            .lock()
             .push(thread)
             .expect("Exceeded max threads");
     });
@@ -235,13 +228,23 @@ unsafe extern "sysv64" fn switch_finish_hook() {
 
 /// Yields to scheduler, but keep current thread in queue.
 pub fn yield_and_continue() {
-    if let Some(thread) = unsafe { PerCpu::get_cpu() }.current_thread.as_ref() {
+    let cpu = unsafe { PerCpu::get_cpu() };
+    if let Some(thread) = unsafe { PerCpu::get_cpu() }.current_thread.as_ref()
+        && !Arc::ptr_eq(thread, &cpu.idle_thread)
+    // Don't re-enqueue the idle thread
+    {
         enqueue(Arc::clone(thread));
     }
+    // TODO: this could lead to deadlocks if another CPU executes the scheduler:
+    // eg. one CPU acquires thread as prev, the other acquires as next.
+    // so it is only safe to requeue in the finish hook
     yield_execution();
 }
 
 /// Yields to scheduler to decide what should use CPU time.
+///
+/// This can be called within an interrupt handler, so all
+/// locks within should be IRQ-safe
 pub fn yield_execution() {
     without_interrupts(|| {
         let cpu = unsafe { PerCpu::get_cpu() };
@@ -249,15 +252,14 @@ pub fn yield_execution() {
             READY
                 .get()
                 .expect("scheduler::init should have been called")
-                .lock()
                 .pop()
         }
         .unwrap_or(cpu.idle_thread.clone());
 
         let current_thread = cpu.current_thread.as_mut();
 
-        let prev: &mut Context = match current_thread {
-            None => &mut Context::new(), // Dummy context
+        let mut prev = match current_thread {
+            None => None, // Dummy context
             Some(thread) => {
                 // If the next thread and the current thread is the same, we will deadlock
                 if Arc::ptr_eq(&thread.clone(), &next_thread) {
@@ -276,7 +278,7 @@ pub fn yield_execution() {
                     })));
                 }
                 debug_println!("Switching from {:?} to {:?}", thread, next_thread);
-                &mut thread.lock().context
+                Some(thread.lock())
             }
         };
 
@@ -285,7 +287,12 @@ pub fn yield_execution() {
         unsafe { PerCpu::get_cpu() }.next_thread = Some(next_thread.clone());
 
         unsafe {
-            switch_to(prev, &next);
+            switch_to(
+                prev.as_mut()
+                    .map_or(&mut Context::new(), |p| &mut p.context),
+                &next,
+            );
         }
+        forget(prev);
     });
 }

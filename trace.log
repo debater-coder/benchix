@@ -1,0 +1,170 @@
+execve("/nix/store/kxhfhki8cb10qn0sc7yz9cm7dpv5ggiy-busybox-static-x86_64-unknown-linux-musl-1.37.0/bin/busybox", ["busybox", "ash"], 0x7ffefbd7fc88 /* 184 vars */) = 0
+arch_prctl(ARCH_SET_FS, 0x532278)       = 0
+set_tid_address(0x532bfc)               = 9174
+getuid()                                = 1000
+stat("/etc/busybox.conf", 0x7fff7466cc60) = -1 ENOENT (No such file or directory)
+getgid()                                = 100
+rt_sigprocmask(SIG_BLOCK, ~[RTMIN RT_1 RT_2], [], 8) = 0
+rt_sigprocmask(SIG_BLOCK, ~[], NULL, 8) = 0
+setgid(100)                             = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+rt_sigprocmask(SIG_BLOCK, ~[RTMIN RT_1 RT_2], [], 8) = 0
+rt_sigprocmask(SIG_BLOCK, ~[], NULL, 8) = 0
+setuid(1000)                            = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+brk(NULL)                               = 0xfb21000
+brk(0xfb23000)                          = 0xfb23000
+mmap(0xfb21000, 4096, PROT_NONE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0xfb21000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a52000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a51000
+getpid()                                = 9174
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a50000
+rt_sigprocmask(SIG_UNBLOCK, [RT_1 RT_2], NULL, 8) = 0
+rt_sigaction(SIGCHLD, {sa_handler=0x4734cc, sa_mask=~[RTMIN RT_1 RT_2], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a4f000
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a4e000
+getppid()                               = 9172
+uname({sysname="Linux", nodename="starscream", ...}) = 0
+stat("/home/hamzah/projects/benchix", {st_mode=S_IFDIR|0755, st_size=4096, ...}) = 0
+stat(".", {st_mode=S_IFDIR|0755, st_size=4096, ...}) = 0
+ioctl(0, TIOCGWINSZ, {ws_row=47, ws_col=209, ws_xpixel=1881, ws_ypixel=893}) = 0
+ioctl(1, TIOCGWINSZ, {ws_row=47, ws_col=209, ws_xpixel=1881, ws_ypixel=893}) = 0
+rt_sigaction(SIGHUP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x4eabaa}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+rt_sigaction(SIGINT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+rt_sigaction(SIGINT, {sa_handler=0x4734cc, sa_mask=~[RTMIN RT_1 RT_2], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+rt_sigaction(SIGQUIT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+rt_sigaction(SIGQUIT, {sa_handler=SIG_IGN, sa_mask=~[RTMIN RT_1 RT_2], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+rt_sigaction(SIGTERM, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+rt_sigaction(SIGTERM, {sa_handler=SIG_IGN, sa_mask=~[RTMIN RT_1 RT_2], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a4c000
+open("/dev/tty", O_RDWR|O_LARGEFILE)    = 3
+fcntl(3, F_DUPFD_CLOEXEC, 10)           = 10
+fcntl(10, F_SETFD, FD_CLOEXEC)          = 0
+close(3)                                = 0
+ioctl(10, TIOCGPGRP, [9172])            = 0
+getpgid(0)                              = 9172
+rt_sigaction(SIGTSTP, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+rt_sigaction(SIGTSTP, {sa_handler=SIG_IGN, sa_mask=~[RTMIN RT_1 RT_2], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+rt_sigaction(SIGTTOU, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+rt_sigaction(SIGTTOU, {sa_handler=SIG_IGN, sa_mask=~[RTMIN RT_1 RT_2], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+rt_sigaction(SIGTTIN, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+setpgid(0, 9174)                        = 0
+ioctl(10, TIOCSPGRP, [9174])            = 0
+stat("MAILPATH", 0x7fff7466cb50)        = -1 ENOENT (No such file or directory)
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a4b000
+munmap(0x786716a4b000, 4096)            = 0
+ioctl(0, TCGETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+open("/home/hamzah/.ash_history", O_RDONLY|O_LARGEFILE) = -1 ENOENT (No such file or directory)
+mmap(NULL, 16384, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a48000
+ioctl(0, TCSETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+ioctl(0, TIOCGWINSZ, {ws_row=47, ws_col=209, ws_xpixel=1881, ws_ypixel=893}) = 0
+geteuid()                               = 1000
+writev(2, [{iov_base="~/projects/benchix $ ", iov_len=21}], 1) = 21
+rt_sigaction(SIGWINCH, {sa_handler=0x4d8c92, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x4eabaa}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "e", 1)                         = 1
+writev(2, [{iov_base="e", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "c", 1)                         = 1
+writev(2, [{iov_base="c", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "h", 1)                         = 1
+writev(2, [{iov_base="h", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "o", 1)                         = 1
+writev(2, [{iov_base="o", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, " ", 1)                         = 1
+writev(2, [{iov_base=" ", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "h", 1)                         = 1
+writev(2, [{iov_base="h", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "i", 1)                         = 1
+writev(2, [{iov_base="i", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "\n", 1)                        = 1
+write(2, "\n", 1)                       = 1
+munmap(0x786716a48000, 16384)           = 0
+open("/home/hamzah/.ash_history", O_WRONLY|O_CREAT|O_APPEND|O_LARGEFILE, 0600) = 3
+lseek(3, 0, SEEK_END)                   = 0
+write(3, "echo hi\n", 8)                = 8
+close(3)                                = 0
+ioctl(0, TCSETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+rt_sigaction(SIGWINCH, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+write(1, "hi\n", 3)                     = 3
+stat("MAILPATH", 0x7fff7466cb50)        = -1 ENOENT (No such file or directory)
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a4b000
+munmap(0x786716a4b000, 4096)            = 0
+ioctl(0, TCGETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+mmap(NULL, 16384, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a48000
+ioctl(0, TCSETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+ioctl(0, TIOCGWINSZ, {ws_row=47, ws_col=209, ws_xpixel=1881, ws_ypixel=893}) = 0
+geteuid()                               = 1000
+writev(2, [{iov_base="~/projects/benchix $ ", iov_len=21}], 1) = 21
+rt_sigaction(SIGWINCH, {sa_handler=0x4d8c92, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x4eabaa}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, 8) = 0
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "e", 1)                         = 1
+writev(2, [{iov_base="e", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "c", 1)                         = 1
+writev(2, [{iov_base="c", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "h", 1)                         = 1
+writev(2, [{iov_base="h", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "o", 1)                         = 1
+writev(2, [{iov_base="o", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, " ", 1)                         = 1
+writev(2, [{iov_base=" ", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "h", 1)                         = 1
+writev(2, [{iov_base="h", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "i", 1)                         = 1
+writev(2, [{iov_base="i", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "\n", 1)                        = 1
+write(2, "\n", 1)                       = 1
+munmap(0x786716a48000, 16384)           = 0
+ioctl(0, TCSETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+rt_sigaction(SIGWINCH, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+write(1, "hi\n", 3)                     = 3
+stat("MAILPATH", 0x7fff7466cb50)        = -1 ENOENT (No such file or directory)
+mmap(NULL, 4096, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a4b000
+munmap(0x786716a4b000, 4096)            = 0
+ioctl(0, TCGETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+mmap(NULL, 16384, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x786716a48000
+ioctl(0, TCSETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+ioctl(0, TIOCGWINSZ, {ws_row=47, ws_col=209, ws_xpixel=1881, ws_ypixel=893}) = 0
+geteuid()                               = 1000
+writev(2, [{iov_base="~/projects/benchix $ ", iov_len=21}], 1) = 21
+rt_sigaction(SIGWINCH, {sa_handler=0x4d8c92, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x4eabaa}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, 8) = 0
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "e", 1)                         = 1
+writev(2, [{iov_base="e", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "x", 1)                         = 1
+writev(2, [{iov_base="x", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "i", 1)                         = 1
+writev(2, [{iov_base="i", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "t", 1)                         = 1
+writev(2, [{iov_base="t", iov_len=1}], 1) = 1
+poll([{fd=0, events=POLLIN}], 1, -1)    = 1 ([{fd=0, revents=POLLIN}])
+read(0, "\n", 1)                        = 1
+write(2, "\n", 1)                       = 1
+munmap(0x786716a48000, 16384)           = 0
+open("/home/hamzah/.ash_history", O_WRONLY|O_CREAT|O_APPEND|O_LARGEFILE, 0600) = 3
+lseek(3, 0, SEEK_END)                   = 8
+write(3, "exit\n", 5)                   = 5
+close(3)                                = 0
+ioctl(0, TCSETS, {c_iflag=ICRNL|IXON|IUTF8, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+rt_sigaction(SIGWINCH, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x4eabaa}, NULL, 8) = 0
+ioctl(10, TIOCSPGRP, [9172])            = 0
+setpgid(0, 9172)                        = 0
+close(10)                               = 0
+exit_group(0)                           = ?
++++ exited with 0 +++
