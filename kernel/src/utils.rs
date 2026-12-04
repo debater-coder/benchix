@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use core::fmt::Write;
 
 pub struct BufWriter<'a> {
