@@ -23,6 +23,7 @@ extern crate alloc;
 use core::sync::atomic::Ordering;
 
 use crate::memory::physical::PhysicalMemoryManager;
+use crate::pci::PciConfig;
 use crate::sync::{Mutex, MutexTag, OnceLock};
 use acpi::{AcpiTables, PlatformInfo};
 use alloc::boxed::Box;
@@ -44,6 +45,7 @@ mod interrupts;
 mod memory;
 #[allow(dead_code, unused_imports)]
 mod panic;
+mod pci;
 mod process;
 mod scheduler;
 mod sync;
@@ -141,6 +143,11 @@ fn kernel_main(boot_info: &'static mut bootloader_api::BootInfo) -> ! {
 
     let platform_info = PlatformInfo::new(&acpi_tables).unwrap();
     debug_println!("Parsed ACPI tables: {:#?}", platform_info);
+
+    early_log!(&mut console, "Scanning PCI bus...");
+    let mut pci_config = PciConfig::new();
+    let devices = pci_config.scan_all_buses();
+    early_log!(&mut console, "Devices {:#x?}", devices);
 
     early_log!(&mut console, "Initialising APIC devices...");
 
